@@ -1842,6 +1842,33 @@ function AdminPage({
     }
   }
 
+  async function resendEmployeeActivation(employeeId) {
+    if (!token || !employeeId) return;
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/employees/${employeeId}/resend-activation`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to generate activation link.");
+      }
+
+      setCreatedEmployee(data);
+      notify("A new employee activation link has been generated.");
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
   async function saveEmployeeProfile(updatedEmployee) {
     if (!token || !selectedEmployee?.id) return;
 
@@ -2255,8 +2282,52 @@ function AdminPage({
             >
               Back to employees
             </button>
+
+            <button
+              className="btn btn-light"
+              onClick={() => resendEmployeeActivation(selectedEmployee.id)}
+            >
+              Resend activation link
+            </button>
           </div>
         </div>
+
+        {createdEmployee?.employee?.id === selectedEmployee.id && (
+          <div className="table-card" style={{ padding: 20, marginBottom: 20 }}>
+            <h3>Employee account activation</h3>
+
+            <p>
+              <strong>Employee:</strong> {createdEmployee.employee.name}
+            </p>
+
+            <p>
+              <strong>Email:</strong> {createdEmployee.employee.email}
+            </p>
+
+            {createdEmployee.activation?.development_link ? (
+              <>
+                <p>Activation link (valid for 24 hours):</p>
+
+                <a
+                  href={createdEmployee.activation.development_link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open activation page
+                </a>
+
+                <p style={{ marginTop: 10, wordBreak: "break-all" }}>
+                  {createdEmployee.activation.development_link}
+                </p>
+              </>
+            ) : (
+              <p>
+                Email delivery is pending integration. No development link is
+                available.
+              </p>
+            )}
+          </div>
+        )}
 
         {employeeProfileLoading ? (
           <p className="empty-state">Loading employee profile...</p>
@@ -2514,6 +2585,40 @@ function AdminPage({
             <UserPlus size={16} /> Add employee
           </button>
         </div>
+
+        {createdEmployee && (
+          <div className="table-card" style={{ padding: 20, marginBottom: 20 }}>
+            <h3>Employee created successfully</h3>
+            <p>The employee profile and login account have been created.</p>
+
+            {createdEmployee.activation?.development_link ? (
+              <>
+                <p>
+                  <strong>Development activation link:</strong>
+                </p>
+                <a
+                  href={createdEmployee.activation.development_link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open employee activation page
+                </a>
+              </>
+            ) : (
+              <p>
+                No development activation link is available in this environment.
+              </p>
+            )}
+
+            <button
+              className="btn btn-light"
+              style={{ marginTop: 16 }}
+              onClick={() => setCreatedEmployee(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="table-card">
           <div className="table-top">
