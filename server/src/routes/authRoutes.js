@@ -22,6 +22,162 @@ const loginLimiter = rateLimit({
   },
 });
 
+// Limit repeated activation attempts
+const activationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: "error",
+    message: "Too many activation attempts. Please try again later.",
+  },
+});
+
+const patientRegistrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: "error",
+    message: "Too many registration attempts. Please try again later.",
+  },
+});
+
+router.post("/register", patientRegistrationLimiter, async (req, res) => {
+  const { full_name, email, phone, password } = req.body;
+
+  if (
+    typeof full_name !== "string" ||
+    typeof email !== "string" ||
+    typeof phone !== "string" ||
+    typeof password !== "string" ||
+    !full_name.trim() ||
+    !email.trim() ||
+    !phone.trim() ||
+    !password
+  ) {
+    return res.status(400).json({
+      status: "error",
+      message: "All registration fields are required.",
+    });
+  }
+
+  const name = full_name.trim();
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedPhone = phone.trim();
+
+  if (
+    name.length > 150 ||
+    normalizedEmail.length > 254 ||
+    normalizedPhone.length > 30 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+  ) {
+    return res.status(400).json({
+      status: "error",
+      message: "Please provide valid registration details.",
+    });
+  }
+
+  if (password.length < 12) {
+    return res.status(400).json({
+      status: "error",
+      message: "Password must contain at least 12 characters.",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const existingUser = await client.query(
+      `SELECT id FROM users
+       WHERE LOWER(email) = LOWER($1)
+       LIMIT 1`,
+      [normalizedEmail],
+    );
+
+    if (existingUser.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        status: "error",
+        message: "An account with this email already exists.",
+      });
+    }
+
+    const roleResult = await client.query(
+      `SELECT id FROM roles WHERE role_name = 'PATIENT'`,
+    );
+
+    if (roleResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(500).json({
+        status: "error",
+        message: "Patient registration is currently unavailable.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const userResult = await client.query(
+      `INSERT INTO users
+        (full_name, email, phone, password_hash,
+         account_type, is_active, email_verified)
+       VALUES ($1, $2, $3, $4, 'PATIENT', TRUE, FALSE)
+       RETURNING id, full_name, email, account_type`,
+      [name, normalizedEmail, normalizedPhone, passwordHash],
+    );
+
+    const user = userResult.rows[0];
+
+    await client.query(
+      `INSERT INTO user_roles (user_id, role_id)
+       VALUES ($1, $2)`,
+      [user.id, roleResult.rows[0].id],
+    );
+
+    await client.query(
+      `INSERT INTO patient_clients
+    (user_id, full_name, email, phone)
+   VALUES ($1, $2, $3, $4)`,
+      [user.id, user.full_name, user.email, normalizedPhone],
+    );
+
+    await client.query("COMMIT");
+
+    return res.status(201).json({
+      status: "success",
+      message: "Patient account created successfully. You can now log in.",
+      user: {
+        id: user.id,
+        fullName: user.full_name,
+        email: user.email,
+        accountType: user.account_type,
+      },
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    if (error.code === "23505") {
+      return res.status(409).json({
+        status: "error",
+        message: "An account with this email already exists.",
+      });
+    }
+
+    console.error("Patient registration error:", error);
+
+    return res.status(500).json({
+      status: "error",
+      message: "Patient registration failed. Please try again.",
+    });
+  } finally {
+    client.release();
+  }
+});
+
 router.post("/login", loginLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -41,9 +197,10 @@ router.post("/login", loginLimiter, async (req, res) => {
     const result = await pool.query(
       `SELECT
           u.id,
-          u.full_name,
-          u.email,
-          u.password_hash,
+        u.full_name,
+u.email,
+u.phone,
+u.password_hash,
           u.account_type,
           u.is_active,
           e.id AS employee_id,
@@ -112,6 +269,7 @@ router.post("/login", loginLimiter, async (req, res) => {
         id: user.id,
         fullName: user.full_name,
         email: user.email,
+        phone: user.phone,
         accountType: user.account_type,
         roles: user.roles,
         employeeId: user.employee_id,
@@ -125,18 +283,6 @@ router.post("/login", loginLimiter, async (req, res) => {
       message: "An unexpected error occurred during login.",
     });
   }
-});
-
-// Limit repeated activation attempts
-const activationLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: {
-    status: "error",
-    message: "Too many activation attempts. Please try again later.",
-  },
 });
 
 // Activate an employee account and set its password

@@ -91,12 +91,26 @@ router.get(
 
 // GET /api/employees
 // List employees with their departments and positions.
+
 router.get(
   "/",
   authenticateToken,
-  requireRole("SUPER_ADMIN", "HR_MANAGER"),
+  requireRole("SUPER_ADMIN", "HR_MANAGER", "DEPARTMENT_HEAD"),
   async (req, res) => {
     try {
+      const isHRManager = req.user.roles.some((role) =>
+        ["SUPER_ADMIN", "HR_MANAGER"].includes(role),
+      );
+
+      const employeeId = req.user.employeeId;
+
+      if (!isHRManager && !employeeId) {
+        return res.status(403).json({
+          status: "error",
+          message: "Department Head employee profile not found.",
+        });
+      }
+
       const result = await pool.query(
         `SELECT
            e.id,
@@ -114,20 +128,30 @@ router.get(
            p.position_title,
            s.first_name || ' ' || s.last_name AS supervisor_name
          FROM employees e
-         LEFT JOIN departments d ON d.id = e.department_id
-         LEFT JOIN positions p ON p.id = e.position_id
+         LEFT JOIN departments d ON e.department_id = d.id
+         LEFT JOIN positions p ON e.position_id = p.id
          LEFT JOIN employees s ON s.id = e.supervisor_id
+         WHERE
+           $1::boolean = TRUE
+           OR EXISTS (
+             SELECT 1
+             FROM departments dh
+             WHERE dh.id = e.department_id
+               AND dh.head_employee_id = $2
+           )
          ORDER BY e.created_at DESC`,
+        [isHRManager, employeeId || null],
       );
 
-      res.json({
+      return res.json({
         status: "success",
         count: result.rowCount,
         employees: result.rows,
       });
     } catch (error) {
       console.error("Employee listing error:", error);
-      res.status(500).json({
+
+      return res.status(500).json({
         status: "error",
         message: "Unable to retrieve employees.",
       });

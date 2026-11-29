@@ -10,10 +10,42 @@ export function authenticateToken(req, res, next) {
     });
   }
 
-  const token = authHeader.split(" ")[1];
+  const token = authHeader.slice(7).trim();
+
+  if (!token) {
+    return res.status(401).json({
+      status: "error",
+      message: "Authentication required.",
+    });
+  }
+
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret) {
+    console.error("JWT_SECRET is not configured.");
+
+    return res.status(500).json({
+      status: "error",
+      message: "Authentication service is not configured.",
+    });
+  }
 
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, secret);
+
+    if (
+      !decoded ||
+      typeof decoded !== "object" ||
+      typeof decoded.userId !== "string" ||
+      !Array.isArray(decoded.roles)
+    ) {
+      return res.status(401).json({
+        status: "error",
+        message: "Invalid authentication token.",
+      });
+    }
+
+    req.user = decoded;
     next();
   } catch (error) {
     return res.status(401).json({
@@ -25,7 +57,7 @@ export function authenticateToken(req, res, next) {
 
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user || !req.user.roles) {
+    if (!req.user || !Array.isArray(req.user.roles)) {
       return res.status(401).json({
         status: "error",
         message: "Authentication required.",

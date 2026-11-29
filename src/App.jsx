@@ -1,4 +1,5 @@
 import ActivateAccount from "./pages/ActivateAccount";
+import CandidatePortal from "./pages/CandidatePortal";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -36,6 +37,12 @@ import {
   HeartPulse,
   TrendingDown,
   Banknote,
+  Mail,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  CheckCircle,
 } from "lucide-react";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -93,95 +100,259 @@ function getInitials(user) {
 }
 
 function LoginScreen({ onLogin }) {
+  const [mode, setMode] = useState("login");
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setSuccess("");
     setLoading(true);
+
     try {
-      await onLogin(email.trim(), password);
+      if (mode === "register") {
+        if (password.length < 12) {
+          throw new Error("Password must contain at least 12 characters.");
+        }
+
+        if (password !== confirmPassword) {
+          throw new Error("Passwords do not match.");
+        }
+
+        const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            full_name: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            password,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Registration failed.");
+        }
+
+        setSuccess(
+          "Your patient account has been created. You can now log in.",
+        );
+
+        setMode("login");
+        setFullName("");
+        setPhone("");
+        setPassword("");
+        setConfirmPassword("");
+      } else {
+        await onLogin(email.trim(), password);
+      }
     } catch (err) {
-      setError(err.message || "Unable to sign in. Please try again.");
+      setError(err.message || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setError("");
+    setSuccess("");
+    setPassword("");
+    setConfirmPassword("");
+  }
+
   return (
     <main className="auth-page">
+      <div className="auth-background-decoration auth-decoration-one" />
+      <div className="auth-background-decoration auth-decoration-two" />
+
       <section className="auth-card">
+        <div className="auth-card-accent" />
+
         <div className="auth-brand">
-          <div className="brand-mark">
-            <Stethoscope size={25} />
-          </div>
-          <div>
-            <strong>ST TERESA</strong>
-            <span>HOSPITAL HRMS</span>
-          </div>
+          <img src="/st-teresa-logo.png" alt="St Teresa Hospital" />
         </div>
+
+        <div className="auth-divider" />
+
         <div className="auth-heading">
-          <span className="eyebrow">SECURE HOSPITAL PORTAL</span>
-          <h1>Welcome back</h1>
-          <p>Sign in using your hospital account credentials.</p>
+          <h1>{mode === "login" ? "Welcome Back" : "Patient Registration"}</h1>
+          <p>
+            {mode === "login"
+              ? "Log in to access your HRMS account"
+              : "Create your St Teresa Hospital patient account"}
+          </p>
         </div>
+
         <form className="auth-form" onSubmit={handleSubmit}>
-          <label className="field">
-            <span>Email address</span>
+          {mode === "register" && (
+            <>
+              <label className="auth-input-wrapper">
+                <input
+                  type="text"
+                  required
+                  maxLength={150}
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Full Name"
+                  aria-label="Full name"
+                  autoComplete="name"
+                />
+              </label>
+
+              <label className="auth-input-wrapper">
+                <input
+                  type="tel"
+                  required
+                  maxLength={30}
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  placeholder="Phone Number"
+                  aria-label="Phone number"
+                  autoComplete="tel"
+                />
+              </label>
+            </>
+          )}
+
+          <label className="auth-input-wrapper">
+            <span className="auth-input-icon">
+              <Mail size={21} />
+            </span>
+
             <input
               type="email"
-              autoComplete="username"
               required
+              autoComplete="username"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="name@stteresa.co.ke"
+              placeholder="Email Address"
+              aria-label="Email address"
             />
           </label>
-          <label className="field">
-            <span>Password</span>
-            <div className="password-field">
+
+          <label className="auth-input-wrapper">
+            <span className="auth-input-icon">
+              <LockKeyhole size={21} />
+            </span>
+
+            <input
+              type={showPassword ? "text" : "password"}
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              required
+              minLength={mode === "register" ? 12 : undefined}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Password"
+              aria-label="Password"
+            />
+
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+            </button>
+          </label>
+
+          {mode === "register" && (
+            <label className="auth-input-wrapper">
+              <span className="auth-input-icon">
+                <LockKeyhole size={21} />
+              </span>
+
               <input
                 type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
+                autoComplete="new-password"
                 required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter your password"
+                minLength={12}
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                placeholder="Confirm Password"
+                aria-label="Confirm password"
               />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={() => setShowPassword((value) => !value)}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
+            </label>
+          )}
+
           {error && (
             <div className="auth-error" role="alert">
               {error}
             </div>
           )}
-          <button
-            className="btn btn-primary auth-submit"
-            type="submit"
-            disabled={loading}
-          >
-            {loading ? "Signing in..." : "Sign in"}
+
+          {success && (
+            <div className="auth-success" role="status">
+              {success}
+            </div>
+          )}
+
+          <button className="auth-submit" type="submit" disabled={loading}>
+            {loading
+              ? mode === "login"
+                ? "Signing in..."
+                : "Creating account..."
+              : mode === "login"
+                ? "Log In"
+                : "Create Patient Account"}
+
+            {!loading && <ArrowRight size={21} />}
           </button>
         </form>
-        <p className="auth-footnote">
-          <ShieldCheck size={15} /> Your account access is protected by hospital
-          authentication.
-        </p>
+
+        <div className="auth-help">
+          <ShieldCheck size={19} />
+          <span>
+            {mode === "login"
+              ? "Need help? Contact Hospital HR"
+              : "Patient accounts are separate from employee HR records."}
+          </span>
+        </div>
+
+        <div className="auth-register-link">
+          {mode === "login" ? (
+            <p>
+              Are you a patient?{" "}
+              <button type="button" onClick={() => switchMode("register")}>
+                Create an account
+              </button>
+            </p>
+          ) : (
+            <p>
+              Already have an account?{" "}
+              <button type="button" onClick={() => switchMode("login")}>
+                Log in
+              </button>
+            </p>
+          )}
+        </div>
       </section>
-      <p className="auth-copyright">
-        © 2026 St Teresa Hospital. All rights reserved.
-      </p>
+
+      <footer className="auth-footer">
+        <div className="auth-footer-line" />
+        <div>
+          <strong>St Teresa Hospital HRMS</strong>
+          <span>Care • Serve • Excel</span>
+        </div>
+        <div className="auth-footer-line" />
+      </footer>
     </main>
   );
 }
@@ -191,11 +362,13 @@ const menus = {
     ["Overview", LayoutDashboard],
     ["Employees", Users],
     ["Departments", Building2],
+    ["Positions", BriefcaseBusiness],
     ["Attendance", Clock3],
     ["Shift Management", CalendarDays],
     ["Leave Management", CalendarCheck],
     ["Payroll", Wallet],
     ["Recruitment", BriefcaseBusiness],
+    ["Patient Enquiries", MessageSquare],
     ["Performance", TrendingUp],
     ["Reports", FileText],
     ["Settings", Settings],
@@ -231,9 +404,16 @@ const attendance = [
 function App() {
   const isActivationPage = window.location.pathname === "/activate-account";
 
+  const isCandidatePage = window.location.pathname === "/careers";
+
   if (isActivationPage) {
     return <ActivateAccount />;
   }
+
+  if (isCandidatePage) {
+    return <CandidatePortal />;
+  }
+
   const [token, setToken] = useState(
     () => sessionStorage.getItem(AUTH_TOKEN_KEY) || "",
   );
@@ -371,6 +551,107 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
   const [shiftSubmitting, setShiftSubmitting] = useState(false);
   const [shiftMessage, setShiftMessage] = useState("");
 
+  // Reports Management
+  const [selectedReport, setSelectedReport] = useState("");
+  const [reportData, setReportData] = useState(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [reportStartDate, setReportStartDate] = useState("");
+  const [reportEndDate, setReportEndDate] = useState("");
+
+  // Load Reports from the Backend
+  async function loadReport(reportType) {
+    setSelectedReport(reportType);
+    setReportLoading(true);
+    setReportError("");
+    setReportData(null);
+
+    try {
+      const params = new URLSearchParams();
+
+      if (reportType !== "workforce") {
+        if (reportStartDate) {
+          params.append("start_date", reportStartDate);
+        }
+
+        if (reportEndDate) {
+          params.append("end_date", reportEndDate);
+        }
+      }
+
+      const queryString = params.toString();
+      const endpoint = `${API_BASE_URL}/api/reports/${reportType}${
+        queryString ? `?${queryString}` : ""
+      }`;
+
+      const response = await fetch(endpoint, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load the selected report.");
+      }
+
+      setReportData(data);
+    } catch (error) {
+      console.error("Report loading error:", error);
+      setReportError(error.message);
+    } finally {
+      setReportLoading(false);
+    }
+  }
+
+  // Export Report as CSV
+  function exportReportCSV() {
+    if (!reportData) return;
+
+    let rows = [];
+
+    if (selectedReport === "workforce") {
+      rows = reportData.departments || [];
+    } else if (selectedReport === "attendance") {
+      rows = reportData.records || [];
+    } else if (selectedReport === "payroll") {
+      rows = reportData.records || [];
+    }
+
+    if (!rows.length) {
+      setReportError("There are no records available to export.");
+      return;
+    }
+
+    const headers = Object.keys(rows[0]);
+
+    const escapeCSV = (value) => {
+      const text = value == null ? "" : String(value);
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const csv = [
+      headers.map(escapeCSV).join(","),
+      ...rows.map((row) =>
+        headers.map((header) => escapeCSV(row[header])).join(","),
+      ),
+    ].join("\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `${selectedReport}-report.csv`;
+    link.click();
+
+    URL.revokeObjectURL(url);
+  }
+
   // Administrator Payroll State
   const [adminPayrollPeriods, setAdminPayrollPeriods] = useState([]);
   const [payrollPeriodName, setPayrollPeriodName] = useState("");
@@ -432,6 +713,30 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
       setProfileError(error.message);
     } finally {
       setProfileLoading(false);
+    }
+  }
+
+  async function loadPatientAppointments() {
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/patient/appointments`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Unable to retrieve your appointments.",
+        );
+      }
+
+      setAppointments(data.appointments || []);
+    } catch (error) {
+      notify(error.message);
     }
   }
 
@@ -1263,20 +1568,14 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
       loadEmployeeProfile();
     }
   }, [portal, token]);
-  const [appointments, setAppointments] = useState([
-    {
-      service: "General consultation",
-      date: "18 Nov 2026",
-      time: "10:30 AM",
-      status: "Pending",
-    },
-    {
-      service: "Dental consultation",
-      date: "21 Nov 2026",
-      time: "02:00 PM",
-      status: "Confirmed",
-    },
-  ]);
+
+  useEffect(() => {
+    if (portal === "Patient / Client" && token) {
+      loadPatientAppointments();
+    }
+  }, [portal, token]);
+
+  const [appointments, setAppointments] = useState([]);
   const [form, setForm] = useState({
     name: "",
     phone: "",
@@ -1541,6 +1840,16 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
               setPayrollPeriodEndDate={setPayrollPeriodEndDate}
               payrollPeriodPaymentDate={payrollPeriodPaymentDate}
               setPayrollPeriodPaymentDate={setPayrollPeriodPaymentDate}
+              selectedReport={selectedReport}
+              reportData={reportData}
+              reportLoading={reportLoading}
+              reportError={reportError}
+              reportStartDate={reportStartDate}
+              reportEndDate={reportEndDate}
+              setReportStartDate={setReportStartDate}
+              setReportEndDate={setReportEndDate}
+              loadReport={loadReport}
+              exportReportCSV={exportReportCSV}
             />
           )}
           {portal === "Employee" && (
@@ -1560,6 +1869,8 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
               appointments={appointments}
               onBook={() => setShowModal(true)}
               notify={notify}
+              user={user}
+              token={token}
             />
           )}
         </div>
@@ -1575,27 +1886,52 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
           form={form}
           setForm={setForm}
           onClose={() => setShowModal(false)}
-          onSubmit={() => {
+          onSubmit={async () => {
             if (portal === "Patient / Client") {
-              if (!form.name || !form.phone || !form.date)
+              if (!form.name || !form.phone || !form.date) {
                 return notify("Please complete the required fields.");
-              setAppointments([
-                ...appointments,
-                {
-                  service: form.service,
-                  date: form.date,
-                  time: "To be confirmed",
-                  status: "Pending",
-                },
-              ]);
-              setForm({
-                name: "",
-                phone: "",
-                service: "General consultation",
-                date: "",
-              });
-              setPage("My Appointments");
-              notify("Appointment request added to this prototype.");
+              }
+
+              try {
+                const response = await fetch(
+                  `${API_BASE_URL}/api/patient/appointments`,
+                  {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                      full_name: form.name,
+                      phone: form.phone,
+                      service: form.service,
+                      appointment_date: form.date,
+                    }),
+                  },
+                );
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                  throw new Error(
+                    data.message || "Unable to submit appointment request.",
+                  );
+                }
+
+                setAppointments((previous) => [data.appointment, ...previous]);
+
+                setForm({
+                  name: "",
+                  phone: "",
+                  service: "General consultation",
+                  date: "",
+                });
+
+                setPage("My Appointments");
+                notify("Appointment request submitted successfully.");
+              } catch (error) {
+                notify(error.message);
+              }
             } else notify("Employee form submitted in prototype mode.");
             setShowModal(false);
           }}
@@ -1697,11 +2033,48 @@ function AdminPage({
   shiftMessage,
   loadAdminShiftData,
   assignEmployeeShift,
+
+  // Reports Management
+  selectedReport,
+  reportData,
+  reportLoading,
+  reportError,
+  reportStartDate,
+  reportEndDate,
+  setReportStartDate,
+  setReportEndDate,
+  loadReport,
+  exportReportCSV,
 }) {
   const [search, setSearch] = useState("");
   const [employees, setEmployees] = useState([]);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [employeesError, setEmployeesError] = useState("");
+  const [performanceReviews, setPerformanceReviews] = useState([]);
+  const [performanceLoading, setPerformanceLoading] = useState(false);
+  const [performanceError, setPerformanceError] = useState("");
+  const [showPerformanceForm, setShowPerformanceForm] = useState(false);
+
+  const [performanceForm, setPerformanceForm] = useState({
+    employee_id: "",
+    reviewer_id: "",
+    review_period_start: "",
+    review_period_end: "",
+  });
+
+  const [editingPerformanceReview, setEditingPerformanceReview] =
+    useState(null);
+
+  const [performanceSaving, setPerformanceSaving] = useState(false);
+
+  const [performanceEditForm, setPerformanceEditForm] = useState({
+    performance_score: "",
+    strengths: "",
+    areas_for_improvement: "",
+    recommendations: "",
+    review_status: "DRAFT",
+  });
+
   const [showEmployeeForm, setShowEmployeeForm] = useState(false);
   const [employeeCreating, setEmployeeCreating] = useState(false);
   const [createdEmployee, setCreatedEmployee] = useState(null);
@@ -1719,6 +2092,261 @@ function AdminPage({
   const [editPositionId, setEditPositionId] = useState("");
   const [employeeProfileLoading, setEmployeeProfileLoading] = useState(false);
   const [employeeProfileError, setEmployeeProfileError] = useState("");
+
+  // Department management
+  const [departments, setDepartments] = useState([]);
+  const [departmentsLoading, setDepartmentsLoading] = useState(false);
+  const [departmentsError, setDepartmentsError] = useState("");
+  const [showDepartmentForm, setShowDepartmentForm] = useState(false);
+
+  const [editingDepartment, setEditingDepartment] = useState(null);
+  const [departmentSaving, setDepartmentSaving] = useState(false);
+  const [departmentForm, setDepartmentForm] = useState({
+    department_name: "",
+    description: "",
+    head_employee_id: "",
+  });
+
+  // Position management
+  const [positions, setPositions] = useState([]);
+  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [positionsError, setPositionsError] = useState("");
+  const [showPositionForm, setShowPositionForm] = useState(false);
+  const [editingPosition, setEditingPosition] = useState(null);
+  const [positionSaving, setPositionSaving] = useState(false);
+  const [positionForm, setPositionForm] = useState({
+    department_id: "",
+    position_title: "",
+    description: "",
+  });
+  // Recruitment management
+  const [recruitmentVacancies, setRecruitmentVacancies] = useState([]);
+  const [recruitmentApplications, setRecruitmentApplications] = useState([]);
+
+  const [recruitmentLoading, setRecruitmentLoading] = useState(false);
+  const [recruitmentError, setRecruitmentError] = useState("");
+
+  const [showVacancyForm, setShowVacancyForm] = useState(false);
+  const [editingVacancy, setEditingVacancy] = useState(null);
+  const [vacancySaving, setVacancySaving] = useState(false);
+
+  const [vacancyForm, setVacancyForm] = useState({
+    department_id: "",
+    position_id: "",
+    job_title: "",
+    job_description: "",
+    employment_type: "FULL_TIME",
+    vacancies: 1,
+    application_deadline: "",
+    job_status: "OPEN",
+  });
+
+  const [selectedRecruitmentVacancy, setSelectedRecruitmentVacancy] =
+    useState("ALL");
+
+  const [applicationStatusFilter, setApplicationStatusFilter] = useState("ALL");
+
+  // Patient enquiry management
+  const [patientEnquiries, setPatientEnquiries] = useState([]);
+  const [patientEnquiriesLoading, setPatientEnquiriesLoading] = useState(false);
+  const [patientEnquiriesError, setPatientEnquiriesError] = useState("");
+  const [enquiryStatusUpdating, setEnquiryStatusUpdating] = useState(null);
+
+  // Applicant remarks popup
+  const [showRemarksModal, setShowRemarksModal] = useState(false);
+  const [selectedRemarksApplication, setSelectedRemarksApplication] =
+    useState(null);
+  const [applicationRemarks, setApplicationRemarks] = useState("");
+  const [remarksSaving, setRemarksSaving] = useState(false);
+
+  // Role and permission management
+  const [systemRoles, setSystemRoles] = useState([]);
+  const [systemPermissions, setSystemPermissions] = useState([]);
+  const [rolesLoading, setRolesLoading] = useState(false);
+  const [rolesError, setRolesError] = useState("");
+
+  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [selectedPermissionIds, setSelectedPermissionIds] = useState([]);
+  const [roleSaving, setRoleSaving] = useState(false);
+
+  const [roleUsers, setRoleUsers] = useState([]);
+  const [roleUsersLoading, setRoleUsersLoading] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedUserRoleId, setSelectedUserRoleId] = useState("");
+  const [roleAssignmentSaving, setRoleAssignmentSaving] = useState(false);
+
+  async function loadRoleManagement() {
+    if (!token) return;
+
+    setRolesLoading(true);
+    setRolesError("");
+
+    try {
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
+
+      const [rolesResponse, permissionsResponse, usersResponse] =
+        await Promise.all([
+          fetch(`${API_BASE_URL}/api/roles`, { headers }),
+          fetch(`${API_BASE_URL}/api/roles/permissions`, { headers }),
+          fetch(`${API_BASE_URL}/api/roles/users`, { headers }),
+        ]);
+
+      const [rolesData, permissionsData, usersData] = await Promise.all([
+        rolesResponse.json(),
+        permissionsResponse.json(),
+        usersResponse.json(),
+      ]);
+
+      if (!rolesResponse.ok) {
+        throw new Error(rolesData.message || "Could not load roles.");
+      }
+
+      if (!permissionsResponse.ok) {
+        throw new Error(
+          permissionsData.message || "Could not load permissions.",
+        );
+      }
+
+      if (!usersResponse.ok) {
+        throw new Error(usersData.message || "Could not load users.");
+      }
+
+      setSystemRoles(rolesData.roles || []);
+      setSystemPermissions(permissionsData.permissions || []);
+      setRoleUsers(usersData.users || []);
+
+      const initialRole =
+        rolesData.roles?.find((role) => role.role_name === "DEPARTMENT_HEAD") ||
+        rolesData.roles?.[0];
+
+      if (initialRole) {
+        setSelectedRoleId(initialRole.id);
+        setSelectedPermissionIds(
+          initialRole.permissions.map((permission) => permission.id),
+        );
+      }
+    } catch (error) {
+      setRolesError(error.message);
+    } finally {
+      setRolesLoading(false);
+    }
+  }
+
+  function selectSystemRole(roleId) {
+    const role = systemRoles.find((item) => item.id === roleId);
+
+    setSelectedRoleId(roleId);
+    setSelectedPermissionIds(
+      role ? role.permissions.map((permission) => permission.id) : [],
+    );
+  }
+
+  async function saveRolePermissions() {
+    if (!selectedRoleId) return;
+
+    setRoleSaving(true);
+    setRolesError("");
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/roles/${selectedRoleId}/permissions`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            permission_ids: selectedPermissionIds,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not save permissions.");
+      }
+
+      notify("Role permissions updated successfully.");
+      await loadRoleManagement();
+    } catch (error) {
+      setRolesError(error.message);
+    } finally {
+      setRoleSaving(false);
+    }
+  }
+
+  async function assignUserRole() {
+    if (!selectedUserId || !selectedUserRoleId) {
+      notify("Select a user and a role first.");
+      return;
+    }
+
+    setRoleAssignmentSaving(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/roles/users/${selectedUserId}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            role_id: selectedUserRoleId,
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not assign role.");
+      }
+
+      notify(data.message);
+      setSelectedUserId("");
+      setSelectedUserRoleId("");
+      await loadRoleManagement();
+    } catch (error) {
+      setRolesError(error.message);
+    } finally {
+      setRoleAssignmentSaving(false);
+    }
+  }
+
+  async function removeUserRole(userId, roleId) {
+    if (!window.confirm("Are you sure you want to remove this user role?")) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/roles/users/${userId}/${roleId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not remove role.");
+      }
+
+      notify(data.message);
+      await loadRoleManagement();
+    } catch (error) {
+      setRolesError(error.message);
+    }
+  }
 
   async function loadEmployees() {
     if (!token) return;
@@ -1802,6 +2430,704 @@ function AdminPage({
         positions: data.positions || [],
         supervisors: data.supervisors || [],
       });
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function loadDepartments() {
+    if (!token) return;
+
+    setDepartmentsLoading(true);
+    setDepartmentsError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/departments`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to retrieve departments.");
+      }
+
+      setDepartments(Array.isArray(data.departments) ? data.departments : []);
+    } catch (error) {
+      setDepartmentsError(error.message);
+    } finally {
+      setDepartmentsLoading(false);
+    }
+  }
+
+  async function loadPositions() {
+    if (!token) return;
+
+    setPositionsLoading(true);
+    setPositionsError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/positions`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to retrieve positions.");
+      }
+
+      setPositions(Array.isArray(data.positions) ? data.positions : []);
+    } catch (error) {
+      setPositionsError(error.message);
+    } finally {
+      setPositionsLoading(false);
+    }
+  }
+
+  async function loadRecruitmentData() {
+    if (!token) return;
+
+    setRecruitmentLoading(true);
+    setRecruitmentError("");
+
+    try {
+      const headers = {
+        Authorization: `Bearer ${token}`,
+      };
+
+      const [vacanciesResponse, applicationsResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/recruitment/vacancies`, { headers }),
+        fetch(`${API_BASE_URL}/api/recruitment/applications`, { headers }),
+      ]);
+
+      const vacanciesData = await vacanciesResponse.json().catch(() => ({}));
+      const applicationsData = await applicationsResponse
+        .json()
+        .catch(() => ({}));
+
+      if (!vacanciesResponse.ok) {
+        throw new Error(vacanciesData.message || "Unable to load vacancies.");
+      }
+
+      if (!applicationsResponse.ok) {
+        throw new Error(
+          applicationsData.message || "Unable to load applications.",
+        );
+      }
+
+      setRecruitmentVacancies(vacanciesData.vacancies || []);
+      setRecruitmentApplications(applicationsData.applications || []);
+    } catch (error) {
+      setRecruitmentError(error.message);
+    } finally {
+      setRecruitmentLoading(false);
+    }
+  }
+
+  const loadPatientEnquiries = async () => {
+    try {
+      setPatientEnquiriesLoading(true);
+      setPatientEnquiriesError("");
+
+      const response = await fetch(`${API_BASE_URL}/api/patient-enquiries`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load patient enquiries.");
+      }
+
+      setPatientEnquiries(data.enquiries || []);
+    } catch (error) {
+      setPatientEnquiriesError(error.message);
+    } finally {
+      setPatientEnquiriesLoading(false);
+    }
+  };
+
+  const updatePatientEnquiryStatus = async (enquiryId, status) => {
+    try {
+      setEnquiryStatusUpdating(enquiryId);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/patient-enquiries/${enquiryId}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update enquiry status.");
+      }
+
+      setPatientEnquiries((previous) =>
+        previous.map((enquiry) =>
+          enquiry.id === enquiryId
+            ? {
+                ...enquiry,
+                enquiry_status: status,
+                handled_by: data.enquiry.handled_by,
+              }
+            : enquiry,
+        ),
+      );
+
+      notify("Enquiry status updated successfully.");
+    } catch (error) {
+      notify(error.message || "Unable to update enquiry status.");
+    } finally {
+      setEnquiryStatusUpdating(null);
+    }
+  };
+
+  useEffect(() => {
+    if (page === "Patient Enquiries") {
+      loadPatientEnquiries();
+    }
+  }, [page, token]);
+
+  async function loadPerformanceReviews() {
+    if (!token) return;
+
+    setPerformanceLoading(true);
+    setPerformanceError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/performance/reviews`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load performance reviews.");
+      }
+
+      setPerformanceReviews(data.reviews || []);
+    } catch (error) {
+      setPerformanceError(error.message);
+    } finally {
+      setPerformanceLoading(false);
+    }
+  }
+
+  function openPerformanceReview(review) {
+    setEditingPerformanceReview(review);
+
+    setPerformanceEditForm({
+      performance_score: review.performance_score ?? "",
+      strengths: review.strengths || "",
+      areas_for_improvement: review.areas_for_improvement || "",
+      recommendations: review.recommendations || "",
+      review_status: review.review_status || "DRAFT",
+    });
+  }
+
+  async function updatePerformanceReview(event) {
+    event.preventDefault();
+
+    if (!editingPerformanceReview || !token) return;
+
+    setPerformanceSaving(true);
+
+    try {
+      const score =
+        performanceEditForm.performance_score === ""
+          ? null
+          : Number(performanceEditForm.performance_score);
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/performance/reviews/${editingPerformanceReview.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            ...performanceEditForm,
+            performance_score: score,
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not update performance review.");
+      }
+
+      notify("Performance review updated successfully.");
+      setEditingPerformanceReview(null);
+
+      await loadPerformanceReviews();
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setPerformanceSaving(false);
+    }
+  }
+
+  async function createPerformanceReview(event) {
+    event.preventDefault();
+
+    if (!token) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/performance/reviews`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(performanceForm),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to create performance review.");
+      }
+
+      notify("Performance review created successfully.");
+
+      setShowPerformanceForm(false);
+
+      setPerformanceForm({
+        employee_id: "",
+        reviewer_id: "",
+        review_period_start: "",
+        review_period_end: "",
+      });
+
+      await loadPerformanceReviews();
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function updateApplicationStatus(applicationId, status, remarks = "") {
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recruitment/applications/${applicationId}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ application_status: status, remarks }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to update application.");
+      }
+
+      notify("Application status updated successfully.");
+      await loadRecruitmentData();
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function downloadApplicantCV(applicationId) {
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recruitment/applications/${applicationId}/resume`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Unable to download CV.");
+      }
+
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = downloadUrl;
+      link.download = `applicant-CV-${applicationId}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.URL.revokeObjectURL(downloadUrl);
+
+      notify("CV downloaded successfully.");
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function scheduleInterview(applicationId, interviewDate, remarks = "") {
+    if (!token) return;
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recruitment/applications/${applicationId}/interview`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            interview_date: interviewDate,
+            remarks,
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to schedule interview.");
+      }
+
+      notify("Interview scheduled successfully.");
+      await loadRecruitmentData();
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  function openRemarksPopup(application) {
+    setSelectedRemarksApplication(application);
+    setApplicationRemarks(application.remarks || "");
+    setShowRemarksModal(true);
+  }
+
+  async function saveApplicationRemarks() {
+    if (!selectedRemarksApplication || !token || remarksSaving) return;
+
+    setRemarksSaving(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recruitment/applications/${selectedRemarksApplication.id}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            application_status: selectedRemarksApplication.application_status,
+            remarks: applicationRemarks,
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save remarks.");
+      }
+
+      notify("Applicant remarks saved successfully.");
+      setShowRemarksModal(false);
+      setSelectedRemarksApplication(null);
+      await loadRecruitmentData();
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setRemarksSaving(false);
+    }
+  }
+
+  function openVacancyForm(vacancy = null) {
+    setEditingVacancy(vacancy);
+
+    setVacancyForm(
+      vacancy
+        ? {
+            department_id: vacancy.department_id || "",
+            position_id: vacancy.position_id || "",
+            job_title: vacancy.job_title || "",
+            job_description: vacancy.job_description || "",
+            employment_type: vacancy.employment_type || "FULL_TIME",
+            vacancies: vacancy.vacancies || 1,
+            application_deadline: vacancy.application_deadline
+              ? String(vacancy.application_deadline).slice(0, 10)
+              : "",
+            job_status: vacancy.job_status || "OPEN",
+          }
+        : {
+            department_id: "",
+            position_id: "",
+            job_title: "",
+            job_description: "",
+            employment_type: "FULL_TIME",
+            vacancies: 1,
+            application_deadline: "",
+            job_status: "OPEN",
+          },
+    );
+
+    setShowVacancyForm(true);
+  }
+
+  async function saveVacancy() {
+    if (!token || vacancySaving) return;
+
+    setVacancySaving(true);
+
+    try {
+      const url = editingVacancy
+        ? `${API_BASE_URL}/api/recruitment/vacancies/${editingVacancy.id}`
+        : `${API_BASE_URL}/api/recruitment/vacancies`;
+
+      const response = await fetch(url, {
+        method: editingVacancy ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          ...vacancyForm,
+          vacancies: Number(vacancyForm.vacancies),
+          application_deadline: vacancyForm.application_deadline || null,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save vacancy.");
+      }
+
+      notify(
+        editingVacancy
+          ? "Vacancy updated successfully."
+          : "Vacancy created successfully.",
+      );
+
+      setShowVacancyForm(false);
+      setEditingVacancy(null);
+      await loadRecruitmentData();
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setVacancySaving(false);
+    }
+  }
+
+  async function deleteVacancy(vacancyId) {
+    if (!token) return;
+
+    if (!window.confirm("Are you sure you want to delete this vacancy?")) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/recruitment/vacancies/${vacancyId}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete vacancy.");
+      }
+
+      notify("Vacancy deleted successfully.");
+      await loadRecruitmentData();
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function saveDepartment(e) {
+    e.preventDefault();
+
+    if (!departmentForm.department_name.trim()) {
+      return notify("Please enter a department name.");
+    }
+
+    setDepartmentSaving(true);
+
+    try {
+      const response = await fetch(
+        editingDepartment
+          ? `${API_BASE_URL}/api/departments/${editingDepartment.id}`
+          : `${API_BASE_URL}/api/departments`,
+        {
+          method: editingDepartment ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            department_name: departmentForm.department_name.trim(),
+            description: departmentForm.description.trim(),
+            head_employee_id: departmentForm.head_employee_id || null,
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save department.");
+      }
+
+      notify(data.message || "Department saved successfully.");
+      setShowDepartmentForm(false);
+      setEditingDepartment(null);
+      setDepartmentForm({
+        department_name: "",
+        description: "",
+        head_employee_id: "",
+      });
+
+      await Promise.all([loadDepartments(), loadEmployeeOptions()]);
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setDepartmentSaving(false);
+    }
+  }
+
+  async function deleteDepartment(id) {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this department? This cannot be undone.",
+      )
+    )
+      return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/departments/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete department.");
+      }
+
+      notify(data.message || "Department deleted successfully.");
+      await Promise.all([loadDepartments(), loadEmployeeOptions()]);
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function savePosition(e) {
+    e.preventDefault();
+
+    if (!positionForm.department_id || !positionForm.position_title.trim()) {
+      return notify("Please select a department and enter a position title.");
+    }
+
+    setPositionSaving(true);
+
+    try {
+      const response = await fetch(
+        editingPosition
+          ? `${API_BASE_URL}/api/positions/${editingPosition.id}`
+          : `${API_BASE_URL}/api/positions`,
+        {
+          method: editingPosition ? "PUT" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            department_id: positionForm.department_id,
+            position_title: positionForm.position_title.trim(),
+            description: positionForm.description.trim(),
+          }),
+        },
+      );
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to save position.");
+      }
+
+      notify(data.message || "Position saved successfully.");
+      setShowPositionForm(false);
+      setEditingPosition(null);
+      setPositionForm({
+        department_id: "",
+        position_title: "",
+        description: "",
+      });
+
+      await Promise.all([loadPositions(), loadEmployeeOptions()]);
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setPositionSaving(false);
+    }
+  }
+
+  async function deletePosition(id) {
+    if (
+      !window.confirm(
+        "Are you sure you want to delete this position? This cannot be undone.",
+      )
+    )
+      return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/positions/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to delete position.");
+      }
+
+      notify(data.message || "Position deleted successfully.");
+      await Promise.all([loadPositions(), loadEmployeeOptions()]);
     } catch (error) {
       notify(error.message);
     }
@@ -1905,7 +3231,30 @@ function AdminPage({
   }
 
   useEffect(() => {
-    if (page === "Employees" && token) {
+    if (!token) return;
+
+    if (page === "Employees") {
+      loadEmployees();
+    }
+
+    if (page === "Departments") {
+      loadDepartments();
+      loadEmployeeOptions();
+    }
+
+    if (page === "Positions") {
+      loadPositions();
+      loadDepartments();
+    }
+
+    if (page === "Recruitment") {
+      loadRecruitmentData();
+      loadDepartments();
+      loadPositions();
+    }
+
+    if (page === "Performance") {
+      loadPerformanceReviews();
       loadEmployees();
     }
   }, [page, token]);
@@ -2555,6 +3904,425 @@ function AdminPage({
             )}
           </div>
         )}
+      </>
+    );
+  }
+
+  if (page === "Departments") {
+    const filteredDepartments = departments.filter((d) =>
+      `${d.department_name} ${d.description || ""} ${d.department_head || ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+    );
+
+    return (
+      <>
+        <div className="section-toolbar">
+          <div>
+            <h2>Department management</h2>
+            <p>
+              Manage hospital departments, descriptions and department heads.
+            </p>
+          </div>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setEditingDepartment(null);
+              setDepartmentForm({
+                department_name: "",
+                description: "",
+                head_employee_id: "",
+              });
+              loadEmployeeOptions();
+              setShowDepartmentForm(true);
+            }}
+          >
+            <Plus size={16} /> Add department
+          </button>
+        </div>
+
+        {showDepartmentForm && (
+          <div className="table-card" style={{ padding: 20, marginBottom: 20 }}>
+            <h3>
+              {editingDepartment
+                ? `Editing: ${editingDepartment.department_name}`
+                : "New department"}
+            </h3>
+
+            <form onSubmit={saveDepartment}>
+              <div className="form-grid">
+                <label>
+                  Department name *
+                  <input
+                    required
+                    value={departmentForm.department_name}
+                    onChange={(e) =>
+                      setDepartmentForm({
+                        ...departmentForm,
+                        department_name: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Human Resources"
+                  />
+                </label>
+
+                <label>
+                  Department head
+                  <select
+                    value={departmentForm.head_employee_id}
+                    onChange={(e) =>
+                      setDepartmentForm({
+                        ...departmentForm,
+                        head_employee_id: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">No department head assigned</option>
+                    {employeeOptions.supervisors.map((employee) => (
+                      <option key={employee.id} value={employee.id}>
+                        {employee.first_name} {employee.last_name} (
+                        {employee.employee_number})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label style={{ gridColumn: "1 / -1" }}>
+                  Description
+                  <textarea
+                    value={departmentForm.description}
+                    onChange={(e) =>
+                      setDepartmentForm({
+                        ...departmentForm,
+                        description: e.target.value,
+                      })
+                    }
+                    placeholder="Describe the department's responsibilities..."
+                    rows={3}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={departmentSaving}
+                >
+                  {departmentSaving
+                    ? "Saving..."
+                    : editingDepartment
+                      ? "Update department"
+                      : "Create department"}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-light"
+                  onClick={() => {
+                    setShowDepartmentForm(false);
+                    setEditingDepartment(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        <div className="table-card">
+          <div className="table-top">
+            <strong>
+              All departments{" "}
+              <span className="count-pill">{departments.length}</span>
+            </strong>
+
+            <button
+              className="btn btn-light btn-sm"
+              onClick={loadDepartments}
+              disabled={departmentsLoading}
+            >
+              <Filter size={15} /> Refresh
+            </button>
+          </div>
+
+          {departmentsLoading ? (
+            <p className="empty-state">Loading departments...</p>
+          ) : departmentsError ? (
+            <p className="empty-state">{departmentsError}</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>DEPARTMENT</th>
+                    <th>DEPARTMENT HEAD</th>
+                    <th>POSITIONS</th>
+                    <th>DESCRIPTION</th>
+                    <th>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDepartments.length === 0 ? (
+                    <tr>
+                      <td colSpan="5">
+                        {departments.length === 0
+                          ? "No departments found."
+                          : "No departments match your search."}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredDepartments.map((d) => (
+                      <tr key={d.id}>
+                        <td>
+                          <strong>{d.department_name}</strong>
+                        </td>
+                        <td>{d.department_head || "Not assigned"}</td>
+                        <td>{d.position_count ?? 0}</td>
+                        <td>{d.description || "—"}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-light btn-sm"
+                              onClick={() => {
+                                alert("Department Edit button clicked");
+
+                                setEditingDepartment(d);
+                                setDepartmentForm({
+                                  department_name: d.department_name || "",
+                                  description: d.description || "",
+                                  head_employee_id: d.head_employee_id || "",
+                                });
+                                setShowDepartmentForm(true);
+                              }}
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              className="btn btn-light btn-sm"
+                              onClick={() => deleteDepartment(d.id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (page === "Positions") {
+    const filteredPositions = positions.filter((p) =>
+      `${p.position_title} ${p.department_name || ""} ${p.description || ""}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+    );
+
+    return (
+      <>
+        <div className="section-toolbar">
+          <div>
+            <h2>Position management</h2>
+            <p>Manage job titles and their assigned departments.</p>
+          </div>
+
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setEditingPosition(null);
+              setPositionForm({
+                department_id: "",
+                position_title: "",
+                description: "",
+              });
+              loadDepartments();
+              setShowPositionForm(true);
+            }}
+          >
+            <Plus size={16} /> Add position
+          </button>
+        </div>
+
+        {showPositionForm && (
+          <div className="table-card" style={{ padding: 20, marginBottom: 20 }}>
+            <h3>{editingPosition ? "Edit position" : "New position"}</h3>
+
+            <form onSubmit={savePosition}>
+              <div className="form-grid">
+                <label>
+                  Department *
+                  <select
+                    required
+                    value={positionForm.department_id}
+                    onChange={(e) =>
+                      setPositionForm({
+                        ...positionForm,
+                        department_id: e.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Select department</option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.department_name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Position title *
+                  <input
+                    required
+                    value={positionForm.position_title}
+                    onChange={(e) =>
+                      setPositionForm({
+                        ...positionForm,
+                        position_title: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. HR Manager"
+                  />
+                </label>
+
+                <label style={{ gridColumn: "1 / -1" }}>
+                  Description
+                  <textarea
+                    value={positionForm.description}
+                    onChange={(e) =>
+                      setPositionForm({
+                        ...positionForm,
+                        description: e.target.value,
+                      })
+                    }
+                    placeholder="Describe the responsibilities of this position..."
+                    rows={3}
+                  />
+                </label>
+              </div>
+
+              <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={positionSaving}
+                >
+                  {positionSaving
+                    ? "Saving..."
+                    : editingPosition
+                      ? "Update position"
+                      : "Create position"}
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-light"
+                  onClick={() => {
+                    setShowPositionForm(false);
+                    setEditingPosition(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        <div className="table-card">
+          <div className="table-top">
+            <strong>
+              All positions{" "}
+              <span className="count-pill">{positions.length}</span>
+            </strong>
+
+            <button
+              className="btn btn-light btn-sm"
+              onClick={loadPositions}
+              disabled={positionsLoading}
+            >
+              <Filter size={15} /> Refresh
+            </button>
+          </div>
+
+          {positionsLoading ? (
+            <p className="empty-state">Loading positions...</p>
+          ) : positionsError ? (
+            <p className="empty-state">{positionsError}</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>POSITION TITLE</th>
+                    <th>DEPARTMENT</th>
+                    <th>EMPLOYEES</th>
+                    <th>DESCRIPTION</th>
+                    <th>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredPositions.length === 0 ? (
+                    <tr>
+                      <td colSpan="5">
+                        {positions.length === 0
+                          ? "No positions found."
+                          : "No positions match your search."}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredPositions.map((p) => (
+                      <tr key={p.id}>
+                        <td>
+                          <strong>{p.position_title}</strong>
+                        </td>
+                        <td>{p.department_name}</td>
+                        <td>{p.employee_count ?? 0}</td>
+                        <td>{p.description || "—"}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <button
+                              className="btn btn-light btn-sm"
+                              onClick={() => {
+                                setEditingPosition(p);
+                                setPositionForm({
+                                  department_id: p.department_id,
+                                  position_title: p.position_title || "",
+                                  description: p.description || "",
+                                });
+                                loadDepartments();
+                                setShowPositionForm(true);
+                              }}
+                            >
+                              Edit
+                            </button>
+
+                            <button
+                              className="btn btn-light btn-sm"
+                              onClick={() => deletePosition(p.id)}
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </>
     );
   }
@@ -4048,64 +5816,753 @@ function AdminPage({
         ))}
       </div>
     );
-  if (page === "Recruitment")
+
+  if (page === "Recruitment") {
+    const openVacancies = recruitmentVacancies.filter(
+      (item) => item.job_status === "OPEN",
+    );
+
+    const totalApplications = recruitmentApplications.length;
+
+    const shortlisted = recruitmentApplications.filter(
+      (item) => item.application_status === "SHORTLISTED",
+    ).length;
+
+    const interviews = recruitmentApplications.filter(
+      (item) => item.application_status === "INTERVIEW",
+    ).length;
+
+    const filteredApplications =
+      selectedRecruitmentVacancy === "ALL"
+        ? recruitmentApplications
+        : recruitmentApplications.filter(
+            (item) => item.job_opening_id === selectedRecruitmentVacancy,
+          );
+
     return (
       <>
         <Stats
           items={[
-            ["Open vacancies", "12", "Across departments", BriefcaseBusiness],
-            ["Applications", "86", "Received this month", FileText],
-            ["Shortlisted", "18", "Awaiting interviews", Users],
-            ["Interviews", "7", "Scheduled", CalendarDays],
+            [
+              "Open vacancies",
+              String(openVacancies.length),
+              "Currently accepting applications",
+              BriefcaseBusiness,
+            ],
+            [
+              "Applications",
+              String(totalApplications),
+              "All received applications",
+              FileText,
+            ],
+            [
+              "Shortlisted",
+              String(shortlisted),
+              "Awaiting further action",
+              Users,
+            ],
+            [
+              "Interviews",
+              String(interviews),
+              "Interview-stage applications",
+              CalendarDays,
+            ],
           ]}
         />
+
+        {recruitmentError && <p className="text-red-600">{recruitmentError}</p>}
+
         <Panel
           title="Active vacancies"
           action="Create vacancy"
-          onAction={() =>
-            notify("Vacancy form is planned for the next prototype iteration.")
-          }
+          onAction={() => openVacancyForm()}
         >
-          <SimpleTable
-            headers={[
-              "POSITION",
-              "DEPARTMENT",
-              "APPLICANTS",
-              "CLOSING DATE",
-              "STATUS",
-            ]}
-            rows={[
-              ["Registered Nurse", "Nursing", "24", "30 Nov 2026", "Open"],
-              ["Medical Officer", "Outpatient", "18", "25 Nov 2026", "Open"],
-              ["Accounts Assistant", "Finance", "12", "28 Nov 2026", "Open"],
-            ]}
-          />
+          {recruitmentLoading ? (
+            <p>Loading recruitment records...</p>
+          ) : recruitmentVacancies.length === 0 ? (
+            <p>No vacancies found. Create your first vacancy.</p>
+          ) : (
+            <SimpleTable
+              headers={[
+                "POSITION",
+                "DEPARTMENT",
+                "VACANCIES",
+                "APPLICANTS",
+                "CLOSING DATE",
+                "STATUS",
+                "ACTIONS",
+              ]}
+              rows={recruitmentVacancies.map((vacancy) => [
+                vacancy.job_title,
+                vacancy.department_name || "Not assigned",
+                String(vacancy.vacancies ?? 1),
+                String(vacancy.application_count ?? 0),
+                vacancy.application_deadline
+                  ? String(vacancy.application_deadline).slice(0, 10)
+                  : "Not specified",
+                vacancy.job_status,
+                <div className="flex gap-2" key={vacancy.id}>
+                  <button
+                    type="button"
+                    onClick={() => openVacancyForm(vacancy)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteVacancy(vacancy.id)}
+                  >
+                    Delete
+                  </button>
+                </div>,
+              ])}
+            />
+          )}
+        </Panel>
+
+        <Panel title="Job applications">
+          <select
+            value={selectedRecruitmentVacancy}
+            onChange={(event) =>
+              setSelectedRecruitmentVacancy(event.target.value)
+            }
+          >
+            <option value="ALL">All vacancies</option>
+            {recruitmentVacancies.map((vacancy) => (
+              <option key={vacancy.id} value={vacancy.id}>
+                {vacancy.job_title}
+              </option>
+            ))}
+          </select>
+
+          {filteredApplications.length === 0 ? (
+            <p>No applications found.</p>
+          ) : (
+            <SimpleTable
+              headers={[
+                "APPLICANT",
+                "EMAIL",
+                "VACANCY",
+                "STATUS",
+                "APPLIED",
+                "ACTIONS",
+              ]}
+              rows={filteredApplications.map((application) => [
+                application.full_name,
+                application.email,
+                application.job_title,
+                <select
+                  key={`${application.id}-status`}
+                  value={application.application_status}
+                  onChange={(event) =>
+                    updateApplicationStatus(
+                      application.id,
+                      event.target.value,
+                      application.remarks || "",
+                    )
+                  }
+                >
+                  <option value="RECEIVED">Received</option>
+                  <option value="SHORTLISTED">Shortlisted</option>
+                  <option value="INTERVIEW">Interview</option>
+                  <option value="SELECTED">Selected</option>
+                  <option value="REJECTED">Rejected</option>
+                  <option value="WITHDRAWN">Withdrawn</option>
+                </select>,
+                application.applied_at
+                  ? new Date(application.applied_at).toLocaleDateString()
+                  : "—",
+                <>
+                  <button
+                    key={`${application.id}-cv`}
+                    type="button"
+                    onClick={() => downloadApplicantCV(application.id)}
+                    disabled={!application.resume_path}
+                  >
+                    Download CV
+                  </button>
+
+                  <button
+                    key={`${application.id}-interview`}
+                    type="button"
+                    onClick={() => {
+                      const interviewDate = window.prompt(
+                        "Enter interview date and time (YYYY-MM-DDTHH:MM):",
+                      );
+
+                      if (interviewDate) {
+                        scheduleInterview(
+                          application.id,
+                          interviewDate,
+                          application.remarks || "",
+                        );
+                      }
+                    }}
+                  >
+                    Schedule interview
+                  </button>
+
+                  <button
+                    key={`${application.id}-remarks`}
+                    type="button"
+                    onClick={() => openRemarksPopup(application)}
+                  >
+                    Edit Remarks
+                  </button>
+                </>,
+              ])}
+            />
+          )}
+        </Panel>
+
+        {showVacancyForm && (
+          <Panel
+            title={editingVacancy ? "Edit vacancy" : "Create vacancy"}
+            action="Cancel"
+            onAction={() => {
+              setShowVacancyForm(false);
+              setEditingVacancy(null);
+            }}
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveVacancy();
+              }}
+              className="space-y-4"
+            >
+              <input
+                required
+                placeholder="Job title"
+                value={vacancyForm.job_title}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    job_title: event.target.value,
+                  })
+                }
+              />
+
+              <select
+                required
+                value={vacancyForm.department_id}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    department_id: event.target.value,
+                    position_id: "",
+                  })
+                }
+              >
+                <option value="">Select department</option>
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.department_name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                required
+                value={vacancyForm.position_id}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    position_id: event.target.value,
+                  })
+                }
+              >
+                <option value="">Select position</option>
+                {positions
+                  .filter(
+                    (position) =>
+                      String(position.department_id) ===
+                      String(vacancyForm.department_id),
+                  )
+                  .map((position) => (
+                    <option key={position.id} value={position.id}>
+                      {position.position_title}
+                    </option>
+                  ))}
+              </select>
+
+              <textarea
+                required
+                placeholder="Job description"
+                value={vacancyForm.job_description}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    job_description: event.target.value,
+                  })
+                }
+              />
+
+              <input
+                type="number"
+                min="1"
+                required
+                placeholder="Number of vacancies"
+                value={vacancyForm.vacancies}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    vacancies: event.target.value,
+                  })
+                }
+              />
+
+              <select
+                value={vacancyForm.employment_type}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    employment_type: event.target.value,
+                  })
+                }
+              >
+                <option value="FULL_TIME">Full time</option>
+                <option value="PART_TIME">Part time</option>
+                <option value="CONTRACT">Contract</option>
+                <option value="TEMPORARY">Temporary</option>
+              </select>
+
+              <input
+                type="date"
+                value={vacancyForm.application_deadline}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    application_deadline: event.target.value,
+                  })
+                }
+              />
+
+              <select
+                value={vacancyForm.job_status}
+                onChange={(event) =>
+                  setVacancyForm({
+                    ...vacancyForm,
+                    job_status: event.target.value,
+                  })
+                }
+              >
+                <option value="DRAFT">Draft</option>
+                <option value="OPEN">Open</option>
+                <option value="CLOSED">Closed</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+
+              <button type="submit" disabled={vacancySaving}>
+                {vacancySaving
+                  ? "Saving..."
+                  : editingVacancy
+                    ? "Update vacancy"
+                    : "Create vacancy"}
+              </button>
+            </form>
+          </Panel>
+        )}
+
+        {showRemarksModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+              <h2 className="mb-2 text-xl font-semibold text-gray-900">
+                Edit Applicant Remarks
+              </h2>
+
+              <p className="mb-4 text-sm text-gray-600">
+                Applicant: {selectedRemarksApplication?.full_name}
+              </p>
+
+              <textarea
+                rows={5}
+                className="w-full rounded-lg border border-gray-300 p-3 text-gray-800 outline-none focus:border-blue-500"
+                placeholder="Enter interview feedback, qualifications assessment, or recruitment notes..."
+                value={applicationRemarks}
+                onChange={(event) => setApplicationRemarks(event.target.value)}
+              />
+
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowRemarksModal(false);
+                    setSelectedRemarksApplication(null);
+                  }}
+                  className="rounded-lg border border-gray-300 px-4 py-2"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  disabled={remarksSaving}
+                  onClick={saveApplicationRemarks}
+                  className="rounded-lg bg-[#102A43] px-4 py-2 text-white disabled:opacity-50"
+                >
+                  {remarksSaving ? "Saving..." : "Save Remarks"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (page === "Patient Enquiries") {
+    const openCount = patientEnquiries.filter(
+      (item) => item.enquiry_status === "OPEN",
+    ).length;
+
+    const inProgressCount = patientEnquiries.filter(
+      (item) => item.enquiry_status === "IN_PROGRESS",
+    ).length;
+
+    const resolvedCount = patientEnquiries.filter(
+      (item) => item.enquiry_status === "RESOLVED",
+    ).length;
+
+    return (
+      <>
+        <Stats
+          items={[
+            [
+              "Total enquiries",
+              String(patientEnquiries.length),
+              "All patient enquiries",
+              MessageSquare,
+            ],
+            ["Open", String(openCount), "Awaiting attention", Clock3],
+            [
+              "In progress",
+              String(inProgressCount),
+              "Being handled",
+              TrendingUp,
+            ],
+            [
+              "Resolved",
+              String(resolvedCount),
+              "Successfully resolved",
+              CheckCircle,
+            ],
+          ]}
+        />
+
+        <Panel
+          title="Patient enquiries and feedback"
+          action="Refresh"
+          onAction={loadPatientEnquiries}
+        >
+          {patientEnquiriesError && (
+            <p className="text-red-600">{patientEnquiriesError}</p>
+          )}
+
+          {patientEnquiriesLoading ? (
+            <p>Loading patient enquiries...</p>
+          ) : patientEnquiries.length === 0 ? (
+            <p>No patient enquiries have been submitted yet.</p>
+          ) : (
+            <SimpleTable
+              headers={[
+                "PATIENT",
+                "CONTACT",
+                "SUBJECT",
+                "MESSAGE",
+                "SUBMITTED",
+                "STATUS",
+              ]}
+              rows={patientEnquiries.map((enquiry) => [
+                enquiry.full_name,
+                <>
+                  <div>{enquiry.email || "No email"}</div>
+                  <div>{enquiry.phone || "No phone"}</div>
+                </>,
+                enquiry.subject,
+                <div className="whitespace-normal max-w-xs">
+                  {enquiry.message}
+                </div>,
+                enquiry.created_at
+                  ? new Date(enquiry.created_at).toLocaleString()
+                  : "—",
+                <select
+                  key={enquiry.id}
+                  value={enquiry.enquiry_status}
+                  disabled={enquiryStatusUpdating === enquiry.id}
+                  onChange={(event) =>
+                    updatePatientEnquiryStatus(enquiry.id, event.target.value)
+                  }
+                >
+                  <option value="OPEN">Open</option>
+                  <option value="IN_PROGRESS">In progress</option>
+                  <option value="RESOLVED">Resolved</option>
+                  <option value="CLOSED">Closed</option>
+                </select>,
+              ])}
+            />
+          )}
         </Panel>
       </>
     );
+  }
+
   if (page === "Performance")
     return (
       <>
         <Stats
           items={[
-            ["Reviews due", "28", "This quarter", ClipboardList],
-            ["Completed", "74", "This quarter", Check],
-            ["Average score", "86%", "Illustrative", TrendingUp],
-            ["Development plans", "19", "Active", Activity],
+            [
+              "Total reviews",
+              String(performanceReviews.length),
+              "Recorded appraisals",
+              ClipboardList,
+            ],
+            [
+              "Draft reviews",
+              String(
+                performanceReviews.filter(
+                  (review) => review.review_status === "DRAFT",
+                ).length,
+              ),
+              "Awaiting completion",
+              Activity,
+            ],
+            [
+              "Submitted",
+              String(
+                performanceReviews.filter(
+                  (review) => review.review_status === "SUBMITTED",
+                ).length,
+              ),
+              "Awaiting acknowledgement",
+              TrendingUp,
+            ],
+            [
+              "Finalized",
+              String(
+                performanceReviews.filter(
+                  (review) => review.review_status === "FINALIZED",
+                ).length,
+              ),
+              "Completed reviews",
+              Check,
+            ],
           ]}
         />
-        <Panel title="Performance review activity">
-          <SimpleTable
-            headers={["EMPLOYEE", "DEPARTMENT", "REVIEW PERIOD", "STATUS"]}
-            rows={[
-              ["Dr James Mwangi", "Outpatient", "Q4 2026", "In progress"],
-              ["Mary Wanjiku", "Maternity", "Q4 2026", "Pending"],
-              ["Peter Otieno", "Laboratory", "Q4 2026", "Completed"],
-            ]}
-          />
+
+        <Panel title="Performance review management">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <p>Manage employee appraisals and performance reviews.</p>
+
+            <button
+              type="button"
+              onClick={() => setShowPerformanceForm((previous) => !previous)}
+            >
+              {showPerformanceForm ? "Cancel" : "New performance review"}
+            </button>
+          </div>
+
+          {performanceError && (
+            <p className="text-red-600">{performanceError}</p>
+          )}
+
+          {performanceLoading && <p>Loading performance reviews...</p>}
+
+          {showPerformanceForm && (
+            <form onSubmit={createPerformanceReview}>
+              <label>Employee</label>
+              <select
+                required
+                value={performanceForm.employee_id}
+                onChange={(event) =>
+                  setPerformanceForm({
+                    ...performanceForm,
+                    employee_id: event.target.value,
+                  })
+                }
+              >
+                <option value="">Select employee</option>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.first_name} {employee.last_name}
+                  </option>
+                ))}
+              </select>
+
+              <label>Reviewer</label>
+              <select
+                value={performanceForm.reviewer_id}
+                onChange={(event) =>
+                  setPerformanceForm({
+                    ...performanceForm,
+                    reviewer_id: event.target.value,
+                  })
+                }
+              >
+                <option value="">Select reviewer (optional)</option>
+                {employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.first_name} {employee.last_name}
+                  </option>
+                ))}
+              </select>
+
+              <label>Review period start</label>
+              <input
+                type="date"
+                required
+                value={performanceForm.review_period_start}
+                onChange={(event) =>
+                  setPerformanceForm({
+                    ...performanceForm,
+                    review_period_start: event.target.value,
+                  })
+                }
+              />
+
+              <label>Review period end</label>
+              <input
+                type="date"
+                required
+                value={performanceForm.review_period_end}
+                onChange={(event) =>
+                  setPerformanceForm({
+                    ...performanceForm,
+                    review_period_end: event.target.value,
+                  })
+                }
+              />
+
+              <button type="submit">Create review</button>
+            </form>
+          )}
+
+          {editingPerformanceReview && (
+            <form onSubmit={updatePerformanceReview} className="form-grid">
+              <h3>Performance Appraisal Details</h3>
+
+              <label>
+                Performance Score (0–100)
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={performanceEditForm.performance_score}
+                  onChange={(event) =>
+                    setPerformanceEditForm((prev) => ({
+                      ...prev,
+                      performance_score: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Strengths
+                <textarea
+                  value={performanceEditForm.strengths}
+                  onChange={(event) =>
+                    setPerformanceEditForm((prev) => ({
+                      ...prev,
+                      strengths: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Areas for Improvement
+                <textarea
+                  value={performanceEditForm.areas_for_improvement}
+                  onChange={(event) =>
+                    setPerformanceEditForm((prev) => ({
+                      ...prev,
+                      areas_for_improvement: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Recommendations
+                <textarea
+                  value={performanceEditForm.recommendations}
+                  onChange={(event) =>
+                    setPerformanceEditForm((prev) => ({
+                      ...prev,
+                      recommendations: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+
+              <label>
+                Review Status
+                <select
+                  value={performanceEditForm.review_status}
+                  onChange={(event) =>
+                    setPerformanceEditForm((prev) => ({
+                      ...prev,
+                      review_status: event.target.value,
+                    }))
+                  }
+                >
+                  <option value="DRAFT">Draft</option>
+                  <option value="SUBMITTED">Submitted</option>
+                  <option value="ACKNOWLEDGED">Acknowledged</option>
+                  <option value="FINALIZED">Finalized</option>
+                </select>
+              </label>
+
+              <div className="form-actions">
+                <button type="submit" disabled={performanceSaving}>
+                  {performanceSaving ? "Saving..." : "Save Appraisal"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setEditingPerformanceReview(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+
+          {performanceReviews.length === 0 && !performanceLoading ? (
+            <p>No performance reviews found.</p>
+          ) : (
+            <SimpleTable
+              headers={[
+                "EMPLOYEE",
+                "REVIEWER",
+                "REVIEW PERIOD",
+                "SCORE",
+                "STATUS",
+                "ACTIONS",
+              ]}
+              rows={performanceReviews.map((review) => [
+                review.employee_name,
+                review.reviewer_name || "Not assigned",
+                `${new Date(review.review_period_start).toLocaleDateString()} – ${new Date(review.review_period_end).toLocaleDateString()}`,
+                review.performance_score ?? "Not rated",
+                review.review_status,
+                <button
+                  key={`edit-review-${review.id}`}
+                  type="button"
+                  onClick={() => openPerformanceReview(review)}
+                >
+                  Edit
+                </button>,
+              ])}
+            />
+          )}
         </Panel>
       </>
     );
+
   if (page === "Reports")
     return (
       <>
@@ -4114,64 +6571,389 @@ function AdminPage({
             <Activity />
             <h3>Workforce report</h3>
             <p>Headcount, staffing and department distribution.</p>
-            <button
-              onClick={() => notify("Report preview is a prototype action.")}
-            >
+            <button type="button" onClick={() => loadReport("workforce")}>
               Open report <ArrowUpRight size={14} />
             </button>
           </div>
+
           <div className="report-card">
             <Clock3 />
             <h3>Attendance report</h3>
-            <p>Daily attendance, lateness and overtime.</p>
-            <button
-              onClick={() => notify("Report preview is a prototype action.")}
-            >
+            <p>Daily attendance, lateness and hours worked.</p>
+            <button type="button" onClick={() => loadReport("attendance")}>
               Open report <ArrowUpRight size={14} />
             </button>
           </div>
+
           <div className="report-card">
             <Wallet />
             <h3>Payroll report</h3>
             <p>Payroll summaries and deduction breakdowns.</p>
-            <button
-              onClick={() => notify("Report preview is a prototype action.")}
-            >
+            <button type="button" onClick={() => loadReport("payroll")}>
               Open report <ArrowUpRight size={14} />
             </button>
           </div>
         </div>
+
+        {selectedReport && (
+          <div className="panel" style={{ marginTop: 24 }}>
+            <div className="panel-header">
+              <div>
+                <h2>
+                  {selectedReport.charAt(0).toUpperCase() +
+                    selectedReport.slice(1)}{" "}
+                  Report
+                </h2>
+                <p>Live data retrieved from the hospital database.</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={exportReportCSV}
+                disabled={!reportData || reportLoading}
+              >
+                <Download size={15} /> Export CSV
+              </button>
+            </div>
+
+            {selectedReport !== "workforce" && (
+              <div className="report-filters">
+                <label>
+                  Start date
+                  <input
+                    type="date"
+                    value={reportStartDate}
+                    onChange={(e) => setReportStartDate(e.target.value)}
+                  />
+                </label>
+
+                <label>
+                  End date
+                  <input
+                    type="date"
+                    value={reportEndDate}
+                    onChange={(e) => setReportEndDate(e.target.value)}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => loadReport(selectedReport)}
+                  disabled={reportLoading}
+                >
+                  <Filter size={15} /> Apply filters
+                </button>
+              </div>
+            )}
+
+            {reportLoading && <p>Loading report data...</p>}
+
+            {reportError && <p className="form-error">{reportError}</p>}
+
+            {reportData && (
+              <>
+                <div className="stats-grid">
+                  {Object.entries(reportData.summary || {}).map(
+                    ([key, value]) => (
+                      <div className="stat-card" key={key}>
+                        <span>{key.replaceAll("_", " ")}</span>
+                        <strong>{value ?? 0}</strong>
+                      </div>
+                    ),
+                  )}
+                </div>
+
+                {selectedReport === "workforce" && (
+                  <>
+                    <h3>Department distribution</h3>
+                    <div className="table-wrapper">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Department</th>
+                            <th>Employee count</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reportData.departments?.map((item) => (
+                            <tr key={item.department_name}>
+                              <td>{item.department_name}</td>
+                              <td>{item.employee_count}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <h3>Employment types</h3>
+                    <div className="table-wrapper">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Employment type</th>
+                            <th>Employee count</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {reportData.employment_types?.map((item, index) => (
+                            <tr key={item.employment_type || index}>
+                              <td>{item.employment_type || "Not specified"}</td>
+                              <td>{item.employee_count}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+
+                {(selectedReport === "attendance" ||
+                  selectedReport === "payroll") && (
+                  <div className="table-wrapper">
+                    <table>
+                      <thead>
+                        <tr>
+                          {Object.keys(reportData.records?.[0] || {}).map(
+                            (key) => (
+                              <th key={key}>{key.replaceAll("_", " ")}</th>
+                            ),
+                          )}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {reportData.records?.map((record, index) => (
+                          <tr key={record.id || index}>
+                            {Object.keys(record).map((key) => (
+                              <td key={key}>
+                                {record[key] == null
+                                  ? "—"
+                                  : String(record[key])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    {!reportData.records?.length && (
+                      <p>No records found for this report.</p>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </>
     );
+
   if (page === "Settings")
     return (
-      <Panel title="System settings">
-        <div className="settings-row">
-          <div>
-            <strong>Portal appearance</strong>
-            <p>St Teresa dark blue and orange theme</p>
+      <>
+        <Panel title="System settings">
+          <div className="settings-row">
+            <div>
+              <strong>Portal appearance</strong>
+              <p>St Teresa dark blue and orange theme</p>
+            </div>
+            <span className="theme-swatches">
+              <i></i>
+              <i></i>
+            </span>
           </div>
-          <span className="theme-swatches">
-            <i></i>
-            <i></i>
-          </span>
-        </div>
-        <div className="settings-row">
-          <div>
-            <strong>Role-based access</strong>
-            <p>Manage user roles and permissions</p>
+
+          <div className="settings-row">
+            <div>
+              <strong>Role-based access</strong>
+              <p>Manage system roles, permissions and user access.</p>
+            </div>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={loadRoleManagement}
+              disabled={rolesLoading}
+            >
+              {rolesLoading ? "Loading..." : "Load role management"}
+            </button>
           </div>
-          <button
-            className="btn btn-light btn-sm"
-            onClick={() =>
-              notify("Role management is planned for backend integration.")
-            }
-          >
-            Manage roles
-          </button>
-        </div>
-      </Panel>
+        </Panel>
+
+        {rolesError && <div className="error-message">{rolesError}</div>}
+
+        {systemRoles.length > 0 && (
+          <>
+            <Panel
+              title="Role permissions"
+              subtitle="Select a role to view its assigned permissions."
+            >
+              <div className="form-group">
+                <label>Select system role</label>
+                <select
+                  value={selectedRoleId}
+                  onChange={(e) => selectSystemRole(e.target.value)}
+                >
+                  {systemRoles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.role_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {(() => {
+                const selectedRole = systemRoles.find(
+                  (role) => role.id === selectedRoleId,
+                );
+
+                return selectedRole ? (
+                  <>
+                    <div className="settings-row">
+                      <div>
+                        <strong>{selectedRole.role_name}</strong>
+                        <p>
+                          {selectedRole.description ||
+                            "No description available."}
+                        </p>
+                      </div>
+                      <span>{selectedPermissionIds.length} permissions</span>
+                    </div>
+
+                    <div className="form-grid">
+                      {systemPermissions.map((permission) => (
+                        <label key={permission.id} className="checkbox-row">
+                          <input
+                            type="checkbox"
+                            checked={selectedPermissionIds.includes(
+                              permission.id,
+                            )}
+                            disabled={selectedRole.role_name === "SUPER_ADMIN"}
+                            onChange={(e) =>
+                              setSelectedPermissionIds((current) =>
+                                e.target.checked
+                                  ? [...current, permission.id]
+                                  : current.filter(
+                                      (id) => id !== permission.id,
+                                    ),
+                              )
+                            }
+                          />
+                          <span>
+                            <strong>{permission.permission_name}</strong>
+                            <small>{permission.description}</small>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+
+                    {selectedRole.role_name === "SUPER_ADMIN" ? (
+                      <p>
+                        Super Admin permissions are protected and cannot be
+                        edited here.
+                      </p>
+                    ) : (
+                      <button
+                        className="btn btn-primary"
+                        onClick={saveRolePermissions}
+                        disabled={roleSaving}
+                      >
+                        {roleSaving ? "Saving..." : "Save permissions"}
+                      </button>
+                    )}
+                  </>
+                ) : null;
+              })()}
+            </Panel>
+
+            <Panel
+              title="User role assignments"
+              subtitle="Assign roles and manage existing user access."
+            >
+              <div className="form-grid">
+                <div className="form-group">
+                  <label>Select user</label>
+                  <select
+                    value={selectedUserId}
+                    onChange={(e) => setSelectedUserId(e.target.value)}
+                  >
+                    <option value="">Choose user</option>
+                    {roleUsers.map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.full_name} ({user.email})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label>Select role</label>
+                  <select
+                    value={selectedUserRoleId}
+                    onChange={(e) => setSelectedUserRoleId(e.target.value)}
+                  >
+                    <option value="">Choose role</option>
+                    {systemRoles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.role_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <button
+                className="btn btn-primary"
+                onClick={assignUserRole}
+                disabled={
+                  roleAssignmentSaving || !selectedUserId || !selectedUserRoleId
+                }
+              >
+                {roleAssignmentSaving ? "Assigning..." : "Assign role"}
+              </button>
+
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>User</th>
+                      <th>Email</th>
+                      <th>Assigned roles</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roleUsers.map((user) => (
+                      <tr key={user.id}>
+                        <td>{user.full_name}</td>
+                        <td>{user.email}</td>
+                        <td>
+                          {user.roles.length > 0
+                            ? user.roles
+                                .map((role) => role.role_name)
+                                .join(", ")
+                            : "No roles"}
+                        </td>
+                        <td>
+                          {user.roles.map((role) => (
+                            <button
+                              key={role.id}
+                              className="btn btn-light btn-sm"
+                              onClick={() => removeUserRole(user.id, role.id)}
+                            >
+                              Remove {role.role_name}
+                            </button>
+                          ))}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Panel>
+          </>
+        )}
+      </>
     );
+
   return (
     <>
       <Stats
@@ -4182,6 +6964,7 @@ function AdminPage({
           ["Open vacancies", "12", "Recruitment", BriefcaseBusiness],
         ]}
       />
+
       <div className="dashboard-grid">
         <Panel
           title="Attendance overview"
@@ -4232,6 +7015,7 @@ function AdminPage({
           </div>
         </Panel>
       </div>
+
       <Panel
         title="Recent employee activity"
         action="View directory"
@@ -5334,7 +8118,99 @@ function EmployeePage({
   );
 }
 
-function PatientPage({ page, appointments, onBook, notify }) {
+function PatientPage({ page, appointments, onBook, notify, user, token }) {
+  const [enquiryForm, setEnquiryForm] = useState({
+    full_name: user?.fullName || "",
+    email: user?.email || "",
+    phone: user?.phone || "",
+    subject: "",
+    message: "",
+  });
+
+  const [enquirySubmitting, setEnquirySubmitting] = useState(false);
+
+  const [myEnquiries, setMyEnquiries] = useState([]);
+  const openEnquiryCount = myEnquiries.filter(
+    (item) => item.enquiry_status === "OPEN",
+  ).length;
+
+  const inProgressEnquiryCount = myEnquiries.filter(
+    (item) => item.enquiry_status === "IN_PROGRESS",
+  ).length;
+  const [myEnquiriesLoading, setMyEnquiriesLoading] = useState(false);
+  const [myEnquiriesError, setMyEnquiriesError] = useState("");
+
+  const loadMyEnquiries = async () => {
+    try {
+      setMyEnquiriesLoading(true);
+      setMyEnquiriesError("");
+
+      const response = await fetch(`${API_BASE_URL}/api/patient/enquiries`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to load your enquiries.");
+      }
+
+      setMyEnquiries(data.enquiries || []);
+    } catch (error) {
+      setMyEnquiriesError(error.message);
+    } finally {
+      setMyEnquiriesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMyEnquiries();
+  }, [page, token]);
+
+  const handleEnquirySubmit = async () => {
+    if (
+      !enquiryForm.full_name.trim() ||
+      !enquiryForm.subject.trim() ||
+      !enquiryForm.message.trim()
+    ) {
+      notify("Please complete your name, subject and message.");
+      return;
+    }
+
+    try {
+      setEnquirySubmitting(true);
+
+      const response = await fetch(`${API_BASE_URL}/api/patient/enquiries`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(enquiryForm),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to submit enquiry.");
+      }
+
+      notify("Your enquiry has been submitted successfully.");
+
+      setEnquiryForm((previous) => ({
+        ...previous,
+        subject: "",
+        message: "",
+      }));
+    } catch (error) {
+      notify(error.message || "Unable to submit enquiry.");
+    } finally {
+      setEnquirySubmitting(false);
+    }
+  };
+
   if (page === "Book Appointment")
     return (
       <Panel
@@ -5396,48 +8272,156 @@ function PatientPage({ page, appointments, onBook, notify }) {
     );
   if (page === "My Profile")
     return (
-      <Panel title="My profile">
+      <Panel
+        title="My Patient Profile"
+        subtitle="Your personal information registered with St Teresa Hospital."
+      >
         <div className="profile-banner">
-          <div className="avatar avatar-large">PC</div>
+          <div className="avatar avatar-large">{getInitials(user)}</div>
+
           <div>
-            <h2>Patient / Client</h2>
-            <p>Portal account</p>
-            <span className="status status-green">Account active · Demo</span>
+            <h2>{getDisplayName(user)}</h2>
+            <p>Patient / Client</p>
+            <span className="status status-green">Account active</span>
           </div>
         </div>
+
+        <div className="detail-grid">
+          <Detail label="Full name" value={getDisplayName(user)} />
+
+          <Detail
+            label="Email address"
+            value={user?.email || user?.login_email || "Not provided"}
+          />
+
+          <Detail label="Phone number" value={user?.phone || "Not provided"} />
+
+          <Detail label="Account type" value="Patient / Client" />
+        </div>
+
         <div className="notice">
-          Your personal information will be managed separately from employee HR
-          records.
+          <ShieldCheck size={18} />
+          Your profile information is associated with your authenticated patient
+          account.
         </div>
       </Panel>
     );
   if (page === "Enquiries & Feedback")
     return (
-      <Panel
-        title="Contact the hospital"
-        subtitle="Send a question or feedback to the hospital team."
-      >
-        <div className="form-grid">
-          <Field label="Full name">
-            <input placeholder="Your name" />
-          </Field>
-          <Field label="Phone or email">
-            <input placeholder="Contact details" />
-          </Field>
-          <Field label="Subject">
-            <input placeholder="How can we help?" />
-          </Field>
-          <Field label="Message">
-            <textarea placeholder="Write your message..." />
-          </Field>
-        </div>
-        <button
-          className="btn btn-primary"
-          onClick={() => notify("Enquiry submitted in prototype mode.")}
+      <>
+        <Panel
+          title="Contact the hospital"
+          subtitle="Send a question or feedback to the St Teresa Hospital team."
         >
-          Submit enquiry
-        </button>
-      </Panel>
+          <div className="form-grid">
+            <Field label="Full name">
+              <input
+                value={enquiryForm.full_name}
+                onChange={(e) =>
+                  setEnquiryForm({
+                    ...enquiryForm,
+                    full_name: e.target.value,
+                  })
+                }
+                placeholder="Your full name"
+              />
+            </Field>
+
+            <Field label="Email address">
+              <input
+                type="email"
+                value={enquiryForm.email}
+                onChange={(e) =>
+                  setEnquiryForm({
+                    ...enquiryForm,
+                    email: e.target.value,
+                  })
+                }
+                placeholder="Your email"
+              />
+            </Field>
+
+            <Field label="Phone number">
+              <input
+                value={enquiryForm.phone}
+                onChange={(e) =>
+                  setEnquiryForm({
+                    ...enquiryForm,
+                    phone: e.target.value,
+                  })
+                }
+                placeholder="Your phone number"
+              />
+            </Field>
+
+            <Field label="Subject">
+              <input
+                value={enquiryForm.subject}
+                onChange={(e) =>
+                  setEnquiryForm({
+                    ...enquiryForm,
+                    subject: e.target.value,
+                  })
+                }
+                placeholder="How can we help?"
+              />
+            </Field>
+
+            <Field label="Message">
+              <textarea
+                value={enquiryForm.message}
+                onChange={(e) =>
+                  setEnquiryForm({
+                    ...enquiryForm,
+                    message: e.target.value,
+                  })
+                }
+                placeholder="Write your message..."
+                rows={5}
+              />
+            </Field>
+          </div>
+
+          <button
+            className="btn btn-primary"
+            onClick={handleEnquirySubmit}
+            disabled={enquirySubmitting}
+          >
+            {enquirySubmitting ? "Submitting..." : "Submit enquiry"}
+          </button>
+        </Panel>
+
+        <Panel
+          title="My previous enquiries"
+          subtitle="Track the progress of questions and feedback you have submitted."
+          action="Refresh"
+          onAction={loadMyEnquiries}
+        >
+          {myEnquiriesError && (
+            <p className="text-red-600">{myEnquiriesError}</p>
+          )}
+
+          {myEnquiriesLoading ? (
+            <p>Loading your enquiries...</p>
+          ) : myEnquiries.length === 0 ? (
+            <p>You have not submitted any enquiries yet.</p>
+          ) : (
+            <SimpleTable
+              headers={["SUBJECT", "MESSAGE", "SUBMITTED", "STATUS"]}
+              rows={myEnquiries.map((enquiry) => [
+                enquiry.subject,
+                <div className="whitespace-normal max-w-xs">
+                  {enquiry.message}
+                </div>,
+                enquiry.created_at
+                  ? new Date(enquiry.created_at).toLocaleDateString()
+                  : "—",
+                enquiry.enquiry_status.replace("_", " "),
+              ])}
+            />
+          )}
+        </Panel>
+      </>
     );
   if (page === "Hospital Information")
     return (
@@ -5486,6 +8470,32 @@ function PatientPage({ page, appointments, onBook, notify }) {
           <HeartPulse size={74} />
         </div>
       </div>
+
+      <Stats
+        items={[
+          [
+            "Total enquiries",
+            String(myEnquiries.length),
+            "All submitted enquiries",
+            MessageSquare,
+          ],
+          [
+            "Open enquiries",
+            String(openEnquiryCount),
+            "Awaiting attention",
+            Clock3,
+          ],
+          [
+            "In progress",
+            String(inProgressEnquiryCount),
+            "Being handled",
+            TrendingUp,
+          ],
+        ]}
+      />
+
+      <div className="dashboard-grid"></div>
+
       <div className="dashboard-grid">
         <Panel title="Upcoming appointments">
           <div className="appointment-list">
