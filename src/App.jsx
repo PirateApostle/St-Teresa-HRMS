@@ -1,4 +1,5 @@
 import ActivateAccount from "./pages/ActivateAccount";
+import VerifyEmail from "./pages/VerifyEmail";
 import CandidatePortal from "./pages/CandidatePortal";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -113,6 +114,45 @@ function LoginScreen({ onLogin }) {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
+  async function handleResendVerification() {
+    setError("");
+    setSuccess("");
+
+    if (!email.trim()) {
+      setError("Please enter your email address first.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/auth/resend-verification`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            email: email.trim(),
+          }),
+        },
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to resend verification email.");
+      }
+
+      setSuccess(data.message);
+    } catch (err) {
+      setError(err.message || "Unable to resend verification email.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
@@ -148,9 +188,7 @@ function LoginScreen({ onLogin }) {
           throw new Error(data.message || "Registration failed.");
         }
 
-        setSuccess(
-          "Your patient account has been created. You can now log in.",
-        );
+        setSuccess(data.message);
 
         setMode("login");
         setFullName("");
@@ -298,6 +336,18 @@ function LoginScreen({ onLogin }) {
             </div>
           )}
 
+          {mode === "login" &&
+            error.toLowerCase().includes("verify your email") && (
+              <button
+                type="button"
+                className="auth-submit"
+                onClick={handleResendVerification}
+                disabled={loading}
+              >
+                {loading ? "Sending..." : "Resend Verification Email"}
+              </button>
+            )}
+
           {success && (
             <div className="auth-success" role="status">
               {success}
@@ -404,10 +454,16 @@ const attendance = [
 function App() {
   const isActivationPage = window.location.pathname === "/activate-account";
 
+  const isVerificationPage = window.location.pathname === "/verify-email";
+
   const isCandidatePage = window.location.pathname === "/careers";
 
   if (isActivationPage) {
     return <ActivateAccount />;
+  }
+
+  if (isVerificationPage) {
+    return <VerifyEmail />;
   }
 
   if (isCandidatePage) {

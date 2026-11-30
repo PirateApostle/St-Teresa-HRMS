@@ -1492,6 +1492,15 @@ td:first-child {
   color: #9aa8bb;
 }
 
+.auth-input-wrapper input:-webkit-autofill,
+.auth-input-wrapper input:-webkit-autofill:hover,
+.auth-input-wrapper input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #18365d;
+  caret-color: #18365d;
+  -webkit-box-shadow: 0 0 0 1000px #fbfcfe inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
 .auth-password-toggle {
   border: none;
   background: transparent;
@@ -1603,12 +1612,24 @@ td:first-child {
 
 @media (max-width: 600px) {
   .auth-page {
-    padding: 25px 15px 105px;
+    min-height: 100vh;
+    min-height: 100svh;
+    height: auto;
+    padding: 24px 15px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
   }
 
   .auth-card {
+    width: 100%;
+    max-width: 520px;
     padding: 32px 22px 28px;
     border-radius: 19px;
+    margin: auto 0 0;
+    flex-shrink: 0;
   }
 
   .auth-brand img {
@@ -1619,7 +1640,19 @@ td:first-child {
     font-size: 29px;
   }
 
+  .auth-input-wrapper {
+    min-height: 54px;
+    padding: 0 13px;
+  }
+
   .auth-footer {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: calc(100% + 30px);
+    min-height: 82px;
+    margin-top: 0;
+    flex-shrink: 0;
     gap: 12px;
   }
 
