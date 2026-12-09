@@ -1,6 +1,9 @@
 import express from "express";
 import pool from "../config/db.js";
 import PDFDocument from "pdfkit";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { authenticateToken, requireRole } from "../middleware/auth.js";
 import { calculateEmployeePayroll } from "../utils/payrollCalculator.js";
 import { getEffectivePayrollRates } from "../utils/payrollRates.js";
@@ -3046,171 +3049,129 @@ INNER JOIN payroll_periods pp
 
       const doc = new PDFDocument({
         size: "A4",
-        margin: 50,
+        margin: 44,
         bufferPages: true,
+        info: {
+          Title: `St Teresa Hospital Payslip - ${payslip.period_name}`,
+          Author: "St Teresa Hospital HRMS",
+          Subject: "Employee payroll statement",
+        },
       });
 
-      const safeEmployeeNumber = String(payslip.employee_number).replace(
-        /[^a-zA-Z0-9_-]/g,
-        "_",
-      );
-
-      const safePeriod = String(payslip.period_name).replace(
-        /[^a-zA-Z0-9_-]/g,
-        "_",
-      );
-
+      const safeEmployeeNumber = String(payslip.employee_number).replace(/[^a-zA-Z0-9_-]/g, "_");
+      const safePeriod = String(payslip.period_name).replace(/[^a-zA-Z0-9_-]/g, "_");
       const filename = `Payslip_${safeEmployeeNumber}_${safePeriod}.pdf`;
-
       res.setHeader("Content-Type", "application/pdf");
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${filename}"`,
-      );
-
+      res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
       doc.pipe(res);
 
-      // Hospital heading
-      doc
-        .fillColor("#102A43")
-        .fontSize(20)
-        .font("Helvetica-Bold")
-        .text("ST TERESA HOSPITAL", { align: "center" });
+      const navy = "#102A43";
+      const orange = "#F28C28";
+      const muted = "#66798B";
+      const pale = "#F4F7FA";
+      const border = "#E3EAF0";
+      const left = 44;
+      const right = 551;
+      const contentWidth = right - left;
+      const amountX = 395;
+      const employeeName = `${payslip.first_name || ""} ${payslip.last_name || ""}`.trim();
+      const logoPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../public/st-teresa-logo.png");
 
-      doc
-        .fillColor("#F28C28")
-        .fontSize(12)
-        .font("Helvetica-Bold")
-        .text("EMPLOYEE PAYSLIP", { align: "center" });
-
-      doc.fillColor("#000000");
-
-      doc.moveDown();
-
-      doc.fontSize(11).font("Helvetica-Bold").text("Employee Information");
-
-      doc.font("Helvetica").fontSize(10);
-
-      doc.text(`Employee: ${payslip.first_name} ${payslip.last_name}`);
-      doc.text(`Employee Number: ${payslip.employee_number}`);
-      doc.text(`Department: ${payslip.department_name || "Not assigned"}`);
-      if (payslip.email) {
-        doc.text(`Email: ${payslip.email}`);
+      // Branded masthead
+      doc.roundedRect(left, 38, contentWidth, 82, 10).fill(navy);
+      if (fs.existsSync(logoPath)) {
+        try { doc.image(logoPath, left + 15, 53, { fit: [76, 52], align: "center", valign: "center" }); } catch { /* use text brand if image is unavailable */ }
       }
-      doc.text(`Payroll Period: ${payslip.period_name}`);
-      doc.text(
-        `Period: ${formatPdfDate(payslip.start_date)} - ${formatPdfDate(payslip.end_date)}`,
-      );
-      doc.text(`Payment Status: ${payslip.payment_status}`);
-      doc.text(`Taxable Income: ${formatMoney(payslip.taxable_income)}`);
-      doc.text(
-        `Personal Relief: ${formatMoney(payslip.personal_relief_amount)}`,
-      );
-      doc.text(
-        `Payment Date: ${
-          payslip.payment_date
-            ? formatPdfDate(payslip.payment_date)
-            : "Not yet paid"
-        }`,
-      );
+      doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(17)
+        .text("ST TERESA HOSPITAL", left + 105, 54, { width: contentWidth - 120 });
+      doc.fillColor("#F7C28E").font("Helvetica-Bold").fontSize(9)
+        .text("CARE  •  SERVE  •  EXCEL", left + 105, 77);
+      doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(10)
+        .text("EMPLOYEE PAYSLIP", left + 105, 94);
 
-      if (payslip.payment_reference) {
-        doc.text(`Payment Reference: ${payslip.payment_reference}`);
-      }
+      let y = 132;
+      doc.fillColor(navy).font("Helvetica-Bold").fontSize(12).text("PAYSLIP SUMMARY", left, y);
+      y += 20;
+      doc.roundedRect(left, y, contentWidth, 82, 8).lineWidth(1).strokeColor(border).fillAndStroke("#FFFFFF", border);
+      const info = [
+        ["EMPLOYEE NAME", employeeName || "Not available"],
+        ["STAFF NUMBER", payslip.employee_number || "Not available"],
+        ["DEPARTMENT", payslip.department_name || "Not assigned"],
+        ["PAYROLL PERIOD", payslip.period_name || "Not available"],
+        ["PERIOD DATES", `${formatPdfDate(payslip.start_date)} – ${formatPdfDate(payslip.end_date)}`],
+        ["PAYMENT STATUS", String(payslip.payment_status || "PENDING").replaceAll("_", " ")],
+      ];
+      info.forEach(([label, value], index) => {
+        const col = index % 2;
+        const row = Math.floor(index / 2);
+        const x = left + 14 + col * 250;
+        const iy = y + 12 + row * 27;
+        doc.fillColor(muted).font("Helvetica-Bold").fontSize(7).text(label, x, iy, { width: 225 });
+        doc.fillColor(navy).font("Helvetica-Bold").fontSize(9).text(String(value), x, iy + 10, { width: 225, ellipsis: true });
+      });
+      y += 94;
 
-      doc.moveDown();
+      const section = (label) => {
+        if (y > 748) { doc.addPage(); y = 42; }
+        doc.roundedRect(left, y, contentWidth, 19, 5).fill(pale);
+        doc.fillColor(navy).font("Helvetica-Bold").fontSize(8.5).text(label.toUpperCase(), left + 10, y + 5);
+        y += 23;
+      };
+      const row = (label, value, options = {}) => {
+        if (y > 770) { doc.addPage(); y = 42; }
+        const isTotal = Boolean(options.total);
+        if (isTotal) doc.roundedRect(left, y - 2, contentWidth, 19, 4).fill(options.fill || "#FFF5EB");
+        doc.fillColor(isTotal ? navy : "#40566A").font(isTotal ? "Helvetica-Bold" : "Helvetica").fontSize(isTotal ? 8.5 : 8)
+          .text(String(label), left + 10, y + 2, { width: 335, ellipsis: true });
+        doc.fillColor(isTotal ? navy : "#263E53").font(isTotal ? "Helvetica-Bold" : "Helvetica").fontSize(isTotal ? 8.5 : 8)
+          .text(String(value), amountX, y + 2, { width: 145, align: "right" });
+        if (!isTotal) doc.moveTo(left + 8, y + 14).lineTo(right - 8, y + 14).lineWidth(.4).strokeColor(border).stroke();
+        y += isTotal ? 19 : 16;
+      };
+      const payrollItems = Array.isArray(payslip.payroll_items) ? payslip.payroll_items : [];
+      const earnings = payrollItems.filter((item) => item.item_type === "EARNING");
+      const deductions = payrollItems.filter((item) => item.item_type === "DEDUCTION");
+      const contributions = payrollItems.filter((item) => item.item_type === "EMPLOYER_CONTRIBUTION");
 
-      // Earnings
-      doc.fontSize(11).font("Helvetica-Bold").text("EARNINGS");
+      section("Earnings");
+      if (earnings.length) earnings.forEach((item) => row(item.description, formatMoney(item.amount)));
+      else row("Basic salary", formatMoney(payslip.basic_salary));
+      row("Gross salary", formatMoney(payslip.gross_salary), { total: true });
+      y += 5;
 
-      doc.moveDown(0.5);
+      section("Deductions");
+      if (deductions.length) deductions.forEach((item) => row(item.description, formatMoney(item.amount)));
+      row("Total deductions", formatMoney(payslip.total_deductions), { total: true });
+      y += 5;
 
-      doc.font("Helvetica").fontSize(10);
-
-      for (const item of payslip.payroll_items || []) {
-        if (item.item_type === "EARNING") {
-          doc.text(`${item.description}: ${formatMoney(item.amount)}`);
-        }
-      }
-
-      doc.moveDown();
-
-      doc
-        .font("Helvetica-Bold")
-        .text(`Gross Salary: ${formatMoney(payslip.gross_salary)}`);
-
-      doc.moveDown();
-
-      // Deductions
-      doc.fontSize(11).text("DEDUCTIONS");
-      doc.moveDown(0.5);
-
-      doc.font("Helvetica").fontSize(10);
-
-      for (const item of payslip.payroll_items || []) {
-        if (item.item_type === "DEDUCTION") {
-          doc.text(`${item.description}: ${formatMoney(item.amount)}`);
-        }
-      }
-
-      doc.moveDown();
-
-      doc
-        .font("Helvetica-Bold")
-        .text(`Total Deductions: ${formatMoney(payslip.total_deductions)}`);
-
-      doc.moveDown();
-
-      // Employer contributions
-      doc.fontSize(11).text("EMPLOYER CONTRIBUTIONS");
-      doc.moveDown(0.5);
-
-      doc.font("Helvetica").fontSize(10);
-
-      for (const item of payslip.payroll_items || []) {
-        if (item.item_type === "EMPLOYER_CONTRIBUTION") {
-          doc.text(`${item.description}: ${formatMoney(item.amount)}`);
-        }
+      if (contributions.length) {
+        section("Employer contributions");
+        contributions.forEach((item) => row(item.description, formatMoney(item.amount)));
+        y += 3;
       }
 
-      doc.moveDown();
+      if (y > 748) { doc.addPage(); y = 42; }
+      doc.roundedRect(left, y, contentWidth, 49, 8).fill(navy);
+      doc.fillColor("#F7C28E").font("Helvetica-Bold").fontSize(8).text("NET PAY", left + 16, y + 9);
+      doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(18)
+        .text(formatMoney(payslip.net_salary), left + 16, y + 23, { width: contentWidth - 32, align: "right" });
+      y += 57;
 
-      // Net salary
-      if (doc.y > 700) {
-        doc.addPage();
-      }
+      section("Payment details");
+      row("Payment date", payslip.payment_date ? formatPdfDate(payslip.payment_date) : "Not yet paid");
+      row("Payment reference", payslip.payment_reference || "Not provided");
+      row("Taxable income", formatMoney(payslip.taxable_income));
+      row("Personal relief", formatMoney(payslip.personal_relief_amount));
 
-      const netSalaryY = doc.y;
-
-      doc.rect(50, netSalaryY, 495, 55).fill("#102A43");
-
-      doc
-        .fillColor("#FFFFFF")
-        .fontSize(14)
-        .font("Helvetica-Bold")
-        .text(
-          `NET SALARY: ${formatMoney(payslip.net_salary)}`,
-          65,
-          netSalaryY + 18,
-          {
-            width: 465,
-            align: "center",
-          },
-        );
-
-      doc.y = netSalaryY + 70;
-      doc.fillColor("#000000");
-
-      doc.moveDown(2);
-
-      doc
-        .fontSize(8)
-        .font("Helvetica")
-        .text(
-          "This payslip is electronically generated by St Teresa Hospital HRMS.",
-          { align: "center" },
-        );
-
+      // Place the footer immediately after the content instead of forcing it
+      // to the bottom of the page (which previously created a mostly blank page).
+      if (y > 755) { doc.addPage(); y = 42; }
+      y += 12;
+      doc.moveTo(left, y).lineTo(right, y).lineWidth(.7).strokeColor(border).stroke();
+      doc.fillColor(muted).font("Helvetica").fontSize(7.5)
+        .text("This is a confidential employee payroll document generated electronically by St Teresa Hospital HRMS.", left, y + 9, { width: contentWidth, align: "center" });
+      doc.fillColor(muted).fontSize(7)
+        .text("For payroll queries, please contact the Hospital Human Resources or Finance office.", left, y + 21, { width: contentWidth, align: "center" });
       doc.end();
     } catch (error) {
       console.error("Payslip PDF generation error:", error);

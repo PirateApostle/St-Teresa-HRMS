@@ -100,6 +100,44 @@ function getInitials(user) {
   );
 }
 
+function exportCurrentPage(page, notify) {
+  const tables = Array.from(document.querySelectorAll(".page-content table"));
+  if (!tables.length) {
+    notify("There are no tabular records on this page to export.");
+    return;
+  }
+
+  const escapeCsv = (value) => {
+    const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+    return `"${clean.replace(/"/g, '""')}"`;
+  };
+  const rows = [];
+  tables.forEach((table, index) => {
+    if (index) rows.push([]);
+    const heading = table.closest(".panel")?.querySelector(".panel-heading h2")?.textContent?.trim();
+    if (heading) rows.push([heading]);
+    table.querySelectorAll("tr").forEach((tr) => {
+      const cells = Array.from(tr.querySelectorAll("th, td")).map((cell) =>
+        cell.innerText.replace(/\s+/g, " ").trim(),
+      );
+      if (cells.some(Boolean)) rows.push(cells);
+    });
+  });
+
+  const csv = "\uFEFF" + rows.map((row) => row.map(escapeCsv).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const safePage = String(page || "report").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  link.href = url;
+  link.download = `st-teresa-${safePage || "report"}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notify("Your page data has been exported to CSV.");
+}
+
 function LoginScreen({ onLogin }) {
   const [mode, setMode] = useState("login");
 
@@ -564,10 +602,52 @@ function App() {
   );
 }
 
+function getNavigationFromUrl(allowedPortals) {
+  const params = new URLSearchParams(window.location.search);
+  const requestedPortal = params.get("portal");
+  const requestedPage = params.get("page");
+  const portal = allowedPortals.includes(requestedPortal)
+    ? requestedPortal
+    : allowedPortals[0];
+  const pageExists = menus[portal]?.some(([label]) => label === requestedPage);
+
+  return {
+    portal,
+    page: pageExists ? requestedPage : menus[portal][0][0],
+  };
+}
+
 function HospitalApp({ user, token, allowedPortals, onLogout }) {
-  const [portal, setPortal] = useState(allowedPortals[0]);
-  const [page, setPage] = useState(menus[allowedPortals[0]][0][0]);
+  const [initialNavigation] = useState(() => getNavigationFromUrl(allowedPortals));
+  const [portal, setPortal] = useState(initialNavigation.portal);
+  const [page, setPage] = useState(initialNavigation.page);
+  const [helpDismissed, setHelpDismissed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  function updateNavigation(nextPortal, nextPage, { replace = false } = {}) {
+    const params = new URLSearchParams(window.location.search);
+    params.set("portal", nextPortal);
+    params.set("page", nextPage);
+    const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    if (replace) window.history.replaceState({}, "", nextUrl);
+    else window.history.pushState({}, "", nextUrl);
+    setPortal(nextPortal);
+    setPage(nextPage);
+  }
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const navigation = getNavigationFromUrl(allowedPortals);
+      setPortal(navigation.portal);
+      setPage(navigation.page);
+      setMobileOpen(false);
+    };
+    window.addEventListener("popstate", handlePopState);
+    if (!new URLSearchParams(window.location.search).has("page")) {
+      updateNavigation(initialNavigation.portal, initialNavigation.page, { replace: true });
+    }
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [allowedPortals, initialNavigation.portal, initialNavigation.page]);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [toast, setToast] = useState("");
@@ -1641,8 +1721,7 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
 
   const nav = menus[portal];
   const switchPortal = (p) => {
-    setPortal(p);
-    setPage(menus[p][0][0]);
+    updateNavigation(p, menus[p][0][0]);
     setMobileOpen(false);
   };
   const notify = (message) => {
@@ -1695,31 +1774,42 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
               key={label}
               className={`nav-item ${page === label ? "active" : ""}`}
               onClick={() => {
-                setPage(label);
+                updateNavigation(portal, label);
                 setMobileOpen(false);
               }}
             >
               <Icon size={18} />
               <span>{label}</span>
-              {label === "Notifications" && <i className="nav-count">3</i>}
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon">
-              <CircleHelp size={18} />
+          {!helpDismissed && (
+            <div className="help-card">
+              <button
+                type="button"
+                className="help-card-close"
+                onClick={() => setHelpDismissed(true)}
+                aria-label="Dismiss assistance panel"
+                title="Dismiss"
+              >
+                <X size={15} />
+              </button>
+              <div className="help-icon">
+                <CircleHelp size={18} />
+              </div>
+              <strong>Need assistance?</strong>
+              <p>Contact the hospital support team for help.</p>
+              <button
+                className="help-contact"
+                onClick={() =>
+                  notify("Support contact: support@stteresahospital.co.ke")
+                }
+              >
+                Contact support <ArrowUpRight size={14} />
+              </button>
             </div>
-            <strong>Need assistance?</strong>
-            <p>Contact the hospital support team for help.</p>
-            <button
-              onClick={() =>
-                notify("Support contact: support@stteresahospital.co.ke")
-              }
-            >
-              Contact support <ArrowUpRight size={14} />
-            </button>
-          </div>
+          )}
           <div className="profile-mini">
             <div className="avatar avatar-orange">{getInitials(user)}</div>
             <div className="profile-copy">
@@ -1789,7 +1879,7 @@ function HospitalApp({ user, token, allowedPortals, onLogout }) {
             <div className="heading-actions">
               <button
                 className="btn btn-light"
-                onClick={() => notify("Report export is a prototype action.")}
+                onClick={() => exportCurrentPage(page, notify)}
               >
                 <Download size={16} /> Export
               </button>
@@ -5202,8 +5292,22 @@ function AdminPage({
 
     return (
       <>
+        <section className="payroll-page-intro">
+          <div>
+            <span className="payroll-eyebrow">FINANCE &amp; HUMAN RESOURCES</span>
+            <h2>Payroll overview</h2>
+            <p>Manage salary processing, deductions, approvals and employee payments in one place.</p>
+          </div>
+          <div className="payroll-intro-status">
+            <span className="payroll-status-dot" />
+            <span>{selectedPeriod ? selectedPeriod.period_status.replaceAll("_", " ") : "No period selected"}</span>
+          </div>
+        </section>
+
         <Panel
+          className="payroll-period-panel"
           title="Payroll Management"
+          subtitle="Set up a pay period, review payroll totals and manage processing steps."
           action="Refresh"
           onAction={loadAdminPayrollPeriods}
           actionDisabled={adminPayrollLoading}
@@ -5217,7 +5321,7 @@ function AdminPage({
               event.preventDefault();
               createAdminPayrollPeriod();
             }}
-            style={{ maxWidth: "420px", marginBottom: "20px" }}
+            className="payroll-period-form"
           >
             <div className="form-group">
               <label>Payroll Period Name</label>
@@ -5292,13 +5396,13 @@ function AdminPage({
               No payroll periods found. Create a payroll period to get started.
             </p>
           ) : (
-            <div style={{ maxWidth: "420px" }}>
+            <div className="payroll-period-select">
               <label>Select payroll period</label>
               <select
                 value={selectedPayrollPeriod}
                 disabled={adminPayrollRecordsLoading}
                 onChange={(e) => setSelectedPayrollPeriod(e.target.value)}
-                style={{ width: "100%", padding: "10px" }}
+                className="payroll-select"
               >
                 <option value="">Choose a payroll period</option>
                 {adminPayrollPeriods.map((period) => (
@@ -5314,7 +5418,11 @@ function AdminPage({
         {selectedPayrollPeriod && (
           <>
             {selectedPeriod?.period_status === "OPEN" && (
-              <Panel title="Generate Employee Payroll">
+              <Panel
+                className="payroll-action-panel"
+                title="Generate Employee Payroll"
+                subtitle="Add eligible employees to the selected open payroll period."
+              >
                 {adminPayrollEmployeesError && (
                   <div className="alert alert-error">
                     {adminPayrollEmployeesError}
@@ -5331,7 +5439,7 @@ function AdminPage({
                     period.
                   </p>
                 ) : (
-                  <div style={{ maxWidth: "500px" }}>
+                  <div className="payroll-generate-form">
                     <label>Select employee</label>
 
                     <select
@@ -5340,11 +5448,7 @@ function AdminPage({
                       onChange={(e) =>
                         setSelectedPayrollEmployee(e.target.value)
                       }
-                      style={{
-                        width: "100%",
-                        padding: "10px",
-                        marginBottom: "15px",
-                      }}
+                      className="payroll-select"
                     >
                       <option value="">Choose an employee</option>
 
@@ -5376,7 +5480,11 @@ function AdminPage({
               adminPayrollRecords.some(
                 (record) => record.payment_status === "APPROVED",
               ) && (
-                <Panel title="Process Payroll Payments">
+                <Panel
+                  className="payroll-action-panel"
+                  title="Process Payroll Payments"
+                  subtitle="Record the batch payment reference and payment date."
+                >
                   <form
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -5431,6 +5539,7 @@ function AdminPage({
                 </Panel>
               )}
 
+            <div className="payroll-stats">
             <Stats
               items={[
                 [
@@ -5459,10 +5568,11 @@ function AdminPage({
                 ],
               ]}
             />
+            </div>
 
-            <Panel title="Selected payroll period">
+            <Panel className="payroll-detail-panel" title="Selected payroll period" subtitle="Review the period dates and current processing status.">
               {adminPayrollPeriodDetails ? (
-                <div>
+                <div className="payroll-period-overview">
                   <p>
                     <strong>Period:</strong>{" "}
                     {adminPayrollPeriodDetails.period_name}
@@ -5531,8 +5641,12 @@ function AdminPage({
             </Panel>
 
             {adminPayrollPeriodDetails?.period_status === "OPEN" && (
-              <Panel title="Add Manual Payroll Adjustment">
-                <form onSubmit={handleAddPayrollItem}>
+              <Panel
+                className="payroll-adjustment-panel"
+                title="Add Manual Payroll Adjustment"
+                subtitle="Add an earning or deduction to an employee record before approval."
+              >
+                <form className="payroll-adjustment-form" onSubmit={handleAddPayrollItem}>
                   <div className="form-group">
                     <label>Select pending employee record</label>
                     <select
@@ -5669,6 +5783,7 @@ function AdminPage({
             )}
 
             <Panel
+              className="payroll-records-panel"
               title="Employee payroll records"
               action="Refresh records"
               onAction={() => loadAdminPayrollRecords(selectedPayrollPeriod)}
@@ -5687,7 +5802,7 @@ function AdminPage({
               ) : adminPayrollRecords.length === 0 ? (
                 <p>No employee payroll records found for this period.</p>
               ) : (
-                <div style={{ overflowX: "auto" }}>
+                <div className="payroll-table-wrap" style={{ overflowX: "auto" }}>
                   <table>
                     <thead>
                       <tr>
@@ -8031,7 +8146,7 @@ function EmployeePage({
         <div>
           <span className="eyebrow light">EMPLOYEE SELF-SERVICE</span>
           <h2>
-            Welcome, {employeeProfile?.first_name || "Employee"} <span>☀️</span>
+            Welcome, {employeeProfile?.first_name || "Employee"}
           </h2>
           <p>
             {position} · {department}
@@ -8619,13 +8734,14 @@ function Stats({ items }) {
 function Panel({
   title,
   subtitle,
+  className = "",
   action,
   onAction,
   actionDisabled = false,
   children,
 }) {
   return (
-    <section className="panel">
+    <section className={`panel ${className}`.trim()}>
       <div className="panel-heading">
         <div>
           <h2>{title}</h2>
